@@ -50,6 +50,7 @@ public Plugin myinfo =
 #define EMOTECLASS_WITCH     2
 
 #define LONGEST_SOUND 75.0 // emote_macaroon_music
+#define ANIM_RESTART_GUARD 0.1
 
 #define ENTRY_SIZE 64
 enum struct EmoteData
@@ -145,6 +146,7 @@ enum struct Dancer
     bool intro;             // emoteRef -> is emote/dance in intro? -> affects firstCycle
     int SNDCHAN;            // ent -> sound channel where sound is playing
     bool hasIntro;          // emoteRef -> sync -> fire CreateEmote() if emote/dance has intro separate from loop
+    float tAnimStart;       // emoteRef -> GetGameTime() of the last animation restart (by plugin or engine)
 }
 
 Dancer g_Dancers[MAXDANCERS];
@@ -1788,10 +1790,6 @@ Action CreateEmote(int ent, int amount, int client = 0)
         DispatchSpawn(EmoteEnt);
         SetEntPropEnt(EmoteEnt, Prop_Send, "m_hOwnerEntity", ent);
 
-        // Fix animation freezing which can happen if SetAnimation/SetDefaultAnimation is fired multiple times in the same tick.
-        // These flip the "reset client side animation" flag. If flipped twice the client will treat it as "no change"
-        SetEntProp(EmoteEnt, Prop_Send, "m_bClientSideAnimation", 0);
-
         // gvazdas: this is to avoid PVS related issues when a prop_dynamic_ornament or any other entity is parented to the client
         // If not set this results in very inconsistent visibility/networking in the Parent/Child hierarchy downstream
         // For example, in L4D2, attach a glowing ornament to client, go outside of that client's PVS and cycle dances on them.
@@ -1967,6 +1965,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     SetEntPropFloat(EmoteEnt, Prop_Send, "m_flPlaybackRate", g_cvSpeed.FloatValue);
     g_Dancers[dancer].firstCycle = true;
     g_Dancers[dancer].cycle = 0.0;
+    g_Dancers[dancer].tAnimStart = GetGameTime();
 
     // Check if animation will loop automatically
     bool IsLooping = GetEntProp(EmoteEnt, Prop_Data,"m_bSequenceLoops")>0;
@@ -1974,7 +1973,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     if (data.loop[0])
     {
         // Start the loop ourselves, otherwise the dance switches to DanceMoves after the intro.
-        HookSingleEntityOutput(EmoteEnt, "OnAnimationDone", StartLoopAnimation, true);
+        HookSingleEntityOutput(EmoteEnt, "OnAnimationDone", StartLoopAnimation);
         IsLooping = true;
         strcopy(g_Dancers[dancer].anim,ENTRY_SIZE,data.loop);
         g_Dancers[dancer].intro = strcmp(data.loop,data.intro,false)!=0;
@@ -2117,6 +2116,7 @@ void StartLoopAnimation(const char[] output, int caller, int activator, float de
     g_Dancers[d].firstCycle = g_Dancers[d].intro;
     g_Dancers[d].intro = false;
     g_Dancers[d].cycle = 0.0;
+    g_Dancers[d].tAnimStart = GetGameTime(); // the engine restarts the animation right after this output
 }
 
 // Return -1 on failure, entity index otherwise
@@ -2484,6 +2484,19 @@ stock void CheckSync(int ent)
                 ReplayAnim = true; // animation cycled at least once or we're close to animation start/end
         }
     }
+    if (ReplayAnim && (GetGameTime()-g_Dancers[d].tAnimStart)<ANIM_RESTART_GUARD)
+    {
+        // The animation restarted moments ago, usually by the engine at the end of the loop.
+        // A second restart inside one network update cancels the first on clients and freezes the dance.
+        if (g_Dancers[d].hasIntro)
+        {
+            g_Dancers[d].firstCycle = false; // keep the intro replay pending until the guard window passes
+            return;
+        }
+        ReplayAnim = false;              // the loop already restarted, only restart the sound
+        g_Dancers[d].firstCycle = true;
+        g_Dancers[d].cycle = 0.0;        // the restart just happened, avoid a false cycle drop next tick
+    }
     if (ReplaySound && ReplayAnim && g_Dancers[d].hasIntro)
     {
         CreateEmote(ent,g_Dancers[d].amount);
@@ -2511,6 +2524,7 @@ stock void CheckSync(int ent)
         AcceptEntityInput(g_Dancers[d].emoteRef, "SetAnimation");
         SetEntPropFloat(g_Dancers[d].emoteRef, Prop_Send, "m_flCycle", 0.0);
         SetEntPropFloat(g_Dancers[d].emoteRef, Prop_Send, "m_flPlaybackRate", g_cvSpeed.FloatValue);
+        g_Dancers[d].tAnimStart = GetGameTime();
         g_Dancers[d].firstCycle = true;
         g_Dancers[d].cycle = 0.0;
     }
