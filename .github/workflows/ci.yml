@@ -104,6 +104,7 @@ jobs:
           for game in l4d1 l4d2; do
             tar -czf "${{ github.event.repository.name }}-$game-${{ env.RELEASE_VERSION }}.tar.gz" -C "artifacts/$game" .
           done
+          tar -czf "soundlib_l4d.tar.gz" -C "artifacts/soundlib_l4d" .
 
       - name: Release
         uses: svenstaro/upload-release-action@v2
