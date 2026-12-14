@@ -1,6 +1,6 @@
 # Fortnite Emotes Extended
 
-This plugin allows players to use Emotes & Dances Fortnite do with all the private emotes included.
+This plugin allows survivors, special infected, common/uncommon infected and witches to perform emotes and dances in Left 4 Dead 1 and Left 4 Dead 2.
 
 > [!IMPORTANT]  
 > The modifications in this plugin are based on [this](https://forums.alliedmods.net/showpost.php?p=2836162&postcount=276) version, which is specifically designed for L4D1/2.
@@ -9,32 +9,39 @@ The plugin only loads on L4D1 and L4D2.
 **Original Version:** https://forums.alliedmods.net/showthread.php?t=318981
 
 ## Installation
-Download the package for your game from the [releases](https://github.com/Ferks-FK/Fortnite-Emotes-Extended/releases): `...-l4d2-<version>.tar.gz` or `...-l4d1-<version>.tar.gz`, and extract it into `left4dead2/` or `left4dead/`.
+Download the package for your game from the [releases](https://github.com/gvazdas/Fortnite-Emotes-Extended/releases): `...-l4d2-<version>.tar.gz` or `...-l4d1-<version>.tar.gz`, and extract it into `left4dead2/` or `left4dead/`.
 The plugin is the same in both; only the emote model differs.
 
-### L4D1 model
-L4D1 uses `fnemotes_nearlycivilized_v2_l4d1`, generated from the L4D2 model (it renames 8 helper bones that bend the L4D1 survivors' limbs). It isn't stored in the repository: the release build generates it. After changing the model, you can generate it locally with:
-
-```
-python tools/make_l4d1_model.py
-```
-
 ## Commands
-- **`sm_emotes`** - User command for main menu;
-- **`sm_dances`** - User command for main menu;
-- **`sm_rdance`** - Performs a random dance/emote.
-- **`sm_doemote`** - Permform a specific dance/emote.
-- **`sm_dodance`** - Permform a specific dance/emote.
-- **`sm_stopemote`** / **`sm_stopdance`** - Stop your current dance/emote.
-- **`sm_danceall`** - Force all players to dance. ***(ADMIN COMMAND)***
-- **`sm_setemotes <#userid|name> [Emote ID]`** - Emote ID ***(ADMIN COMMAND)***;
-- **`sm_setdances <#userid|name> [Emote ID]`** - Emote ID ***(ADMIN COMMAND)***;
+- **`sm_emoteids`** - List all possible Emote ID values. These are also listed in the emotes/dances menus.
+- **`sm_emote` or `sm_dance`** - Open main menu, or supply Emote ID to perform a specific emote.
+- **`sm_rdance`** - Do a random dance/emote.
+- **`sm_doemote` or `sm_dodance`** - Do a specific emote/dance given by supplying the Emote ID.
+- **`sm_stopemote`** / **`sm_stopdance`** - Stop emoting. Admins/server can supply <#userid|name>.
+- **`sm_danceall`** - Force all players to dance. Add any extra argument to include common infected and witches. ***(ADMIN COMMAND)***
+- **`sm_setemote` or `sm_setdance` `<#userid|name> [Emote ID]`** - Emote ID ***(ADMIN COMMAND)***;
+- **`sm_dance_infected`** - Make all common infected do a random dance, or supply emote ID.
+- **`sm_dance_witch`** - Make all witches do a random dance, or supply emote ID.
+- **`sm_dance_aim`** - Force the entity you are looking at to dance.
+- **`sm_dance_entity`** - Force entity index to dance.
 
-Emote ID `-1` stops the current dance/emote.
+Emote ID `0` stops the current dance/emote.
 
 [Left 4 DHooks](https://forums.alliedmods.net/showthread.php?t=321696) is optional. With it, emotes also stop when the player is staggered or flung.
 
 ## Changelog
+
+V3.0.0 (14/12/2026)
+- All Special Infected can emote.
+- Common Infected and Witches can emote. See new cvars: `sm_emotes_pwitch` `sm_emotes_pcommon` `sm_emotes_lost`. They will stop emoting when disturbed to preserve gameplay, so if you want to see it in action, try to be stealthy!
+- Soundlib integrated to read mp3 file duration, to allow looping emotes/dances to continue playing audio. Also, a new category of explicitly non-looping sounds was added: "sound_intro". 
+- New `sm_emotes_sounds` cvar behavior: Sounds for 1:player,2:player+witch,3:all.
+- New cvars: `sm_emotes_loud`, `sm_emotes_soundvol`, `sm_emotes_soundlvl`, `sm_emotes_soundloop`, `sm_emotes_teleportfix`, `sm_emotes_crashguard`, `sm_emotes_max`.
+- v3 model is controlled with poseparameters to adjust the skeleton of the invisible dancing entity. Very short survivors like Rochelle and Zoey no longer look like stick figures when emoting. This also means survivors in L4D1 finally scale correctly to their body proportions.
+- Added data/fnemotes_near.cfg. Server admins can remove emotes/dances, make any emote/dance loop, remove/replace/add sounds, move dances to emote category and vice versa, and more.
+- Numerous bug and exploit fixes.
+- Emote entities are now reused instead of being deleted and created on the same frame every time a user performs a new emote or dance. This significantly reduces the footprint of the plugin and improves stability.
+- Numerous performance optimizations. Most importantly, spammy events like player_hurt that fire for all players on the server are no longer used. Now we hook to damage detection only on the entities that need it. Also, triggers no longer fire for all entities, instead they are hooked to the dancing entities when needed as well.
 
 V2.5.0 (21/11/2026)
 
