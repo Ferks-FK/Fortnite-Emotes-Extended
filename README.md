@@ -17,13 +17,16 @@ The plugin is the same in both; only the emote model differs.
 - **`sm_emote` or `sm_dance`** - Open main menu, or supply Emote ID to perform a specific emote.
 - **`sm_rdance`** - Do a random dance/emote.
 - **`sm_doemote` or `sm_dodance`** - Do a specific emote/dance given by supplying the Emote ID.
-- **`sm_stopemote`** / **`sm_stopdance`** - Stop emoting. Admins/server can supply <#userid|name>.
-- **`sm_danceall`** - Force all players to dance. Add any extra argument to include common infected and witches. ***(ADMIN COMMAND)***
-- **`sm_setemote` or `sm_setdance` `<#userid|name> [Emote ID]`** - Emote ID ***(ADMIN COMMAND)***;
+- **`sm_stopemote`** or **`sm_stopdance`** - Stop emoting.
 - **`sm_dance_infected`** - Make all common infected do a random dance, or supply emote ID.
 - **`sm_dance_witch`** - Make all witches do a random dance, or supply emote ID.
 - **`sm_dance_aim`** - Force the entity you are looking at to dance.
 - **`sm_dance_entity`** - Force entity index to dance.
+
+## Admin Commands
+- **`sm_stopemote`** or **`sm_stopdance`** - Supply <#userid|name> to make targets stop emoting.
+- **`sm_danceall`** - Force all players to dance. Add any extra argument to include common infected and witches.
+- **`sm_setemote` or `sm_setdance` `<#userid|name> [Emote ID]`** - Make targets perform Emote ID.
 
 Emote ID `0` stops the current dance/emote.
 
