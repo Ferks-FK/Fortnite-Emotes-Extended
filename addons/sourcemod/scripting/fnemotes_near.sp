@@ -1863,9 +1863,12 @@ Action CreateEmote(int ent, int amount, int client = 0)
 
         SDKHook(ent, SDKHook_TraceAttack,  DancerTraceAttack);
         SDKHook(ent, SDKHook_OnTakeDamage, DancerTakeDamage);
-        SDKHook(ent, SDKHook_StartTouch,   DancerTouch);
-        SDKHook(ent, SDKHook_EndTouch,     DancerTouch);
-        SDKHook(ent, SDKHook_Touch,        DancerTouch);
+        if (IsClient)
+        {
+            SDKHook(ent, SDKHook_StartTouch,   DancerTouch);
+            SDKHook(ent, SDKHook_EndTouch,     DancerTouch);
+            SDKHook(ent, SDKHook_Touch,        DancerTouch);
+        }
 
         float pose_rig,pose_x,pose_y;
         FillPoseParams(model,pose_rig,pose_x,pose_y);
@@ -2986,8 +2989,11 @@ Action DancerTouch(int entity, int other)
     static char class[MAX_CLASSNAME_TOUCH];
     if (!GetEntityClassname(other,class,MAX_CLASSNAME_TOUCH)) return Plugin_Continue;
     if (strncmp(class,"trigger",7,false)!=0) return Plugin_Continue;
-    if (StrEqual(class,"trigger_multiple",false) || StrEqual(class,"trigger_hurt",false) || StrEqual(class,"trigger_push",false))
-        StopEmote(entity);
+    if (StrEqual(class,"trigger_multiple",false) || StrEqual(class,"trigger_push",false))
+    {
+        if (GetEntProp(other, Prop_Data, "m_bDisabled")<=0)
+            StopEmote(entity);
+    }
     return Plugin_Continue;
 }
 
