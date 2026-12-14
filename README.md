@@ -13,6 +13,7 @@ Download the package for your game from the [releases](https://github.com/gvazda
 The plugin is the same in both; only the emote model differs.
 
 [Left 4 DHooks](https://forums.alliedmods.net/showthread.php?t=321696) is optional but highly recommended to fix a few exploits.
+
 [soundlib]([https://forums.alliedmods.net/showthread.php?t=321696](https://github.com/Adrianilloo/soundlib)) is optional if you want looping sounds. As of writing the latest public release is broken and needs to be recompiled. For your convenience, we have included working L4D1/L4D2 binaries in the Releases page as a separate .zip file.
 
 ## Commands
