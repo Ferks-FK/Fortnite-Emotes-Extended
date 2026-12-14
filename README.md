@@ -12,6 +12,9 @@ The plugin only loads on L4D1 and L4D2.
 Download the package for your game from the [releases](https://github.com/gvazdas/Fortnite-Emotes-Extended/releases): `...-l4d2-<version>.tar.gz` or `...-l4d1-<version>.tar.gz`, and extract it into `left4dead2/` or `left4dead/`.
 The plugin is the same in both; only the emote model differs.
 
+[Left 4 DHooks](https://forums.alliedmods.net/showthread.php?t=321696) is optional but highly recommended to fix a few exploits.
+[soundlib]([https://forums.alliedmods.net/showthread.php?t=321696](https://github.com/Adrianilloo/soundlib)) is optional if you want looping sounds. As of writing the latest public release is broken and needs to be recompiled. For your convenience, we have included working L4D1/L4D2 binaries in the Releases page as a separate .zip file.
+
 ## Commands
 - **`sm_emoteids`** - List all Emote ID values. These are also displayed in the emotes/dances menus.
 - **`sm_emote` or `sm_dance`** - Open main menu, or supply Emote ID to perform a specific emote.
@@ -29,8 +32,6 @@ Emote ID `0` or `stop` stops the current dance/emote.
 - **`sm_dance_witch`** - Make all witches do a random dance, or supply emote ID.
 - **`sm_dance_aim`** - Force the entity you are looking at to dance.
 - **`sm_dance_entity`** - Force entity index to dance.
-
-[Left 4 DHooks](https://forums.alliedmods.net/showthread.php?t=321696) is optional. With it, emotes also stop when the player is staggered or flung.
 
 ## Changelog
 
