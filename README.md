@@ -13,22 +13,22 @@ Download the package for your game from the [releases](https://github.com/gvazda
 The plugin is the same in both; only the emote model differs.
 
 ## Commands
-- **`sm_emoteids`** - List all possible Emote ID values. These are also listed in the emotes/dances menus.
+- **`sm_emoteids`** - List all Emote ID values. These are also displayed in the emotes/dances menus.
 - **`sm_emote` or `sm_dance`** - Open main menu, or supply Emote ID to perform a specific emote.
 - **`sm_rdance`** - Do a random dance/emote.
 - **`sm_doemote` or `sm_dodance`** - Do a specific emote/dance given by supplying the Emote ID.
 - **`sm_stopemote`** or **`sm_stopdance`** - Stop emoting.
-- **`sm_dance_infected`** - Make all common infected do a random dance, or supply emote ID.
-- **`sm_dance_witch`** - Make all witches do a random dance, or supply emote ID.
-- **`sm_dance_aim`** - Force the entity you are looking at to dance.
-- **`sm_dance_entity`** - Force entity index to dance.
+
+Emote ID `0` or `stop` stops the current dance/emote.
 
 ## Admin Commands
 - **`sm_stopemote`** or **`sm_stopdance`** - Supply <#userid|name> to make targets stop emoting.
 - **`sm_danceall`** - Force all players to dance. Add any extra argument to include common infected and witches.
 - **`sm_setemote` or `sm_setdance` `<#userid|name> [Emote ID]`** - Make targets perform Emote ID.
-
-Emote ID `0` stops the current dance/emote.
+- **`sm_dance_infected`** - Make all common infected do a random dance, or supply emote ID.
+- **`sm_dance_witch`** - Make all witches do a random dance, or supply emote ID.
+- **`sm_dance_aim`** - Force the entity you are looking at to dance.
+- **`sm_dance_entity`** - Force entity index to dance.
 
 [Left 4 DHooks](https://forums.alliedmods.net/showthread.php?t=321696) is optional. With it, emotes also stop when the player is staggered or flung.
 
