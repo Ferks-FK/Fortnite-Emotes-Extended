@@ -1,4 +1,4 @@
-# Fortnite Emotes Extended
+# Fortnite Emotes Extended - L4D1/L4D2
 
 This plugin allows survivors, special infected, common/uncommon infected and witches to perform emotes and dances in Left 4 Dead 1 and Left 4 Dead 2.
 
