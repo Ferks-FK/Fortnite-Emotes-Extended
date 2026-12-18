@@ -40,7 +40,7 @@ Emote ID `0` or `stop` stops the current dance/emote.
 
 ## Changelog
 
-V3.0.0 (14/12/2026)
+V3.0.0 (18/12/2026)
 - All Special Infected can emote.
 - Common Infected and Witches can emote. See new cvars: `sm_emotes_pwitch` `sm_emotes_pcommon` `sm_emotes_lost`. They will stop emoting when disturbed to preserve gameplay, so if you want to see it in action, try to be stealthy!
 - Soundlib integrated to read mp3 file duration, to allow looping emotes/dances to continue playing audio. Also, a new category of explicitly non-looping sounds was added: "sound_intro". 
