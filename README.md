@@ -51,6 +51,7 @@ V3.0.0 (14/12/2026)
 - Numerous bug and exploit fixes.
 - Emote entities are now reused instead of being deleted and created on the same frame every time a user performs a new emote or dance. This significantly reduces the footprint of the plugin and improves stability.
 - Numerous performance optimizations. Most importantly, spammy events like player_hurt that fire for all players on the server are no longer used. Now we hook to damage detection only on the entities that need it. Also, triggers no longer fire for all entities, instead they are hooked to the dancing entities when needed as well.
+- Fixed players not being able to emote inside trigger_multiple.
 
 V2.5.0 (21/11/2026)
 
