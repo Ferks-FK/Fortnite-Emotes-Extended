@@ -114,6 +114,7 @@ bool  g_bHooked[MAXPLAYERS+1],
       g_bFinale,         // disable infected dances
       g_bLate,           // late plugin start, for reading Finale state
       g_bRoundEnd,       // stop Survivors from emoting to not lose items
+      g_bAnyPointPush,   // does not fire any Touch hooks
       g_bModelFail,      // Dances model not on server
       g_bDataFail;       // fnemotes_near.cfg failed to read
 
@@ -306,6 +307,8 @@ public void OnPluginStart()
     }
 
     g_bDataFail = !ReadData();
+
+    AnyPointPush();
 }
 
 // Read sourcemod/data/fnemotes_near.cfg
@@ -411,6 +414,10 @@ public void OnEntityCreated(int entity, const char[] classname)
                 if (g_cvProbabilityWitch.FloatValue>0.0)
                     SDKHook(entity,SDKHook_SpawnPost,SpawnPost);
             }
+        }
+        case 'p':
+        {
+            if (strcmp(classname,"point_push",false)==0) g_bAnyPointPush = true;
         }
     }
 }
@@ -2066,6 +2073,13 @@ stock bool CanPlayerDance(const int client, L4DTeam team)
     return true;
 }
 
+stock bool VelocityTooBig(int client)
+{
+    float vel[3];
+    GetEntPropVector(client, Prop_Data, "m_vecAbsVelocity", vel);
+    return GetVectorLength(vel,true)>0.0;
+}
+
 stock bool CanInfectedDance(int ent)
 {
     if (GetEntProp(ent,Prop_Data,"m_iHealth")<=0) return false;
@@ -2711,6 +2725,16 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse)
         }
         return Plugin_Continue;
     }
+    if (VelocityTooBig(client))
+    {
+        StopEmote(client);
+        return Plugin_Continue;
+    }
+    if (InsidePointPush(client))
+    {
+        StopEmote(client);
+        return Plugin_Continue;
+    }
     int seq = GetEntProp(client, Prop_Send, "m_nSequence");
     if (seq != 0) g_Dancers[g_iDancers[client]].sequence = seq;
     KeepPlaybackRate(client);
@@ -2974,27 +2998,87 @@ int MenuHandler_EmotesAmount(Menu menu, MenuAction action, int param1, int param
 // Triggers
 // ============================================================
 
+#define SF_PUSH_PLAYERS     (1 << 3) // 8
+
+// point_push
+stock bool CanPointPushTargetClient(int pushEnt, int client)
+{
+    if (!GetEntProp(pushEnt, Prop_Data, "m_bEnabled")) return false;
+    int spawnflags = GetEntProp(pushEnt, Prop_Data, "m_spawnflags");
+    if (!(spawnflags & SF_PUSH_PLAYERS)) return false;
+    if (GetEntPropFloat(pushEnt, Prop_Data, "m_flMagnitude")==0.0) return false;
+    float radius = GetEntPropFloat(pushEnt, Prop_Data, "m_flRadius");
+    if (radius<=0.0) return false;
+    float pushPos[3], clientPos[3];
+    GetEntPropVector(pushEnt, Prop_Data, "m_vecAbsOrigin", pushPos);
+    if (g_bL4DD)
+    {
+        L4D_GetEntityWorldSpaceCenter(client,clientPos);
+    }
+    else
+    {
+        GetEntPropVector(client, Prop_Data, "m_vecAbsOrigin", clientPos);
+        clientPos[2] += 36.0;
+    }
+    float dist = GetVectorDistance(pushPos,clientPos)-36.0;
+    return dist<radius;
+}
+
+// point_push
+stock bool InsidePointPush(int client)
+{
+    if (!g_bAnyPointPush) return false;
+    int entity = -1;
+    bool found;
+    while ((entity = FindEntityByClassname(entity, "point_push")) != -1)
+   	{	
+        found = true;
+        if (CanPointPushTargetClient(entity,client)) return true;
+   	}
+    g_bAnyPointPush = found;
+    return false;
+}
+
+// point_push
+stock bool AnyPointPush()
+{
+    g_bAnyPointPush = FindEntityByClassname(-1, "point_push")!=-1;
+    return g_bAnyPointPush;
+}
+
 #define MAX_CLASSNAME_TOUCH 32
 
-Action DancerTouch(int entity, int other)
+public Action DancerTouch(int client, int other)
 {
-    if (!IsEntityDancing(entity))
+    if (!IsEntityDancing(client))
     {
-        SDKUnhook(entity,SDKHook_StartTouch, DancerTouch);
-        SDKUnhook(entity,SDKHook_EndTouch,   DancerTouch);
-        SDKUnhook(entity,SDKHook_Touch,      DancerTouch);
-        StopEmote(entity);
+        SDKUnhook(client, SDKHook_StartTouch, DancerTouch);
+        SDKUnhook(client, SDKHook_EndTouch,   DancerTouch);
+        SDKUnhook(client, SDKHook_Touch,      DancerTouch);
+        StopEmote(client);
         return Plugin_Continue;
     }
     static char class[MAX_CLASSNAME_TOUCH];
-    if (!GetEntityClassname(other,class,MAX_CLASSNAME_TOUCH)) return Plugin_Continue;
-    if (strncmp(class,"trigger",7,false)!=0) return Plugin_Continue;
-    if (StrEqual(class,"trigger_multiple",false) || StrEqual(class,"trigger_push",false))
+    if (!GetEntityClassname(other, class, MAX_CLASSNAME_TOUCH)) return Plugin_Continue;
+    if (StrEqual(class,"script_trigger_push",false) || StrEqual(class,"trigger_push",false))
     {
-        if (GetEntProp(other, Prop_Data, "m_bDisabled")<=0)
-            StopEmote(entity);
+        if (CanTriggerTargetClient(other, client)) StopEmote(client);
     }
     return Plugin_Continue;
+}
+
+#define SF_TRIGGER_ALLOW_CLIENTS                (1 << 0)  // 1
+#define SF_TRIGGER_ALLOW_ALL                    (1 << 6)  // 64
+#define SF_TRIGGER_DISALLOW_BOTS                (1 << 12) // 4096
+
+// trigger_push
+stock bool CanTriggerTargetClient(int trigger, int client)
+{
+    if (GetEntProp(trigger,Prop_Data,"m_bDisabled")>0) return false;
+    int spawnflags = GetEntProp(trigger, Prop_Data, "m_spawnflags");
+    if (!(spawnflags & (SF_TRIGGER_ALLOW_CLIENTS|SF_TRIGGER_ALLOW_ALL))) return false;
+    if ((spawnflags & SF_TRIGGER_DISALLOW_BOTS) && IsFakeClient(client)) return false;
+    return true;
 }
 
 // ============================================================
