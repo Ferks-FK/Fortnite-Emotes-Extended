@@ -40,7 +40,7 @@ Emote ID `0` or `stop` stops the current dance/emote.
 
 ## Changelog
 
-V3.0.0 (18/12/2026)
+V3.0.0 (22/12/2026)
 - All Special Infected can emote.
 - Common Infected and Witches can emote. See new cvars: `sm_emotes_pwitch` `sm_emotes_pcommon` `sm_emotes_lost`. They will stop emoting when disturbed to preserve gameplay, so if you want to see it in action, try to be stealthy!
 - Soundlib integrated to read mp3 file duration, to allow looping emotes/dances to continue playing audio. Also, a new category of explicitly non-looping sounds was added: "sound_intro". 
@@ -52,6 +52,7 @@ V3.0.0 (18/12/2026)
 - Emote entities are now reused instead of being deleted and created on the same frame every time a user performs a new emote or dance. This significantly reduces the footprint of the plugin and improves stability.
 - Numerous performance optimizations. Most importantly, spammy events like player_hurt that fire for all players on the server are no longer used. Now we hook to damage detection only on the entities that need it. Also, triggers no longer fire for all entities, instead they are hooked to the dancing entities when needed as well.
 - Fixed players not being able to emote inside trigger_multiple.
+- Emote ID -1 no longer stops the emote, it now plays a random dance. Use 0 or "stop" to stop emoting.
 
 V2.5.0 (21/11/2026)
 
