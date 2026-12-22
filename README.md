@@ -13,7 +13,7 @@ The plugin only loads on L4D1 and L4D2.
 **Original Version:** https://forums.alliedmods.net/showthread.php?t=318981
 
 ## Installation
-Download the package for your game from the [releases](https://github.com/gvazdas/Fortnite-Emotes-Extended/releases): `...-l4d2-<version>.tar.gz` or `...-l4d1-<version>.tar.gz`, and extract it into `left4dead2/` or `left4dead/`.
+Download the package for your game from the [releases](https://github.com/Ferks-FK/Fortnite-Emotes-Extended/releases): `...-l4d2-<version>.tar.gz` or `...-l4d1-<version>.tar.gz`, and extract it into `left4dead2/` or `left4dead/`.
 The plugin is the same in both; only the emote model differs.
 
 [Left 4 DHooks](https://forums.alliedmods.net/showthread.php?t=321696) is optional but highly recommended to fix a few exploits.
