@@ -1211,13 +1211,14 @@ Action Command_Admin_Emotes(int client, int args)
 
 void PerformEmote(int client, int target, int amount0)
 {
+    static int warned; // Avoid overflow of client buffer
     if (amount0==PERFORM_STOP)
     {
         StopEmote(target);
+        warned = -1;
         return;
     }
     int amount = GetAmount(amount0); // Rolls random emote/dance if needed
-    static int warned; // Avoid overflow of client buffer
     if ( amount<0 || amount>=numTotal )
     {
         if (IsValidClient(client) && warned!=client)
