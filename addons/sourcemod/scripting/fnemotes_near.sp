@@ -1209,27 +1209,30 @@ Action Command_Admin_Emotes(int client, int args)
 // Core: PerformEmote — single dispatch point
 // ============================================================
 
+static int lastWarnTick[MAXPLAYERS+1]; // Prevent client buffer overflow
+
 void PerformEmote(int client, int target, int amount0)
 {
-    static int warned; // Avoid overflow of client buffer
-    if (amount0==PERFORM_STOP)
+    if (amount0 == PERFORM_STOP)
     {
         StopEmote(target);
-        warned = -1;
         return;
     }
     int amount = GetAmount(amount0); // Rolls random emote/dance if needed
-    if ( amount<0 || amount>=numTotal )
+    if (amount<0 || amount>=numTotal)
     {
-        if (IsValidClient(client) && warned!=client)
+        if (IsValidClient(client))
         {
-            CPrintToChat(client, "%t", "INVALID_EMOTE_ID", 1, numTotal);
-            warned = client;
+            int tick = GetGameTickCount();
+            if (lastWarnTick[client]!=tick)
+            {
+                CPrintToChat(client, "%t", "INVALID_EMOTE_ID", 1, numTotal);
+                lastWarnTick[client] = tick;
+            }
         }
         return;
     }
-    warned = -1;
-    CreateEmote(target,amount,client);
+    CreateEmote(target, amount, client);
 }
 
 // ============================================================
