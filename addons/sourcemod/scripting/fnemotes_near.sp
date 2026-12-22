@@ -467,7 +467,7 @@ public void OnPluginEnd()
 public void OnAllPluginsLoaded()
 {
     g_bL4DD = LibraryExists("left4dhooks");
-    if (!g_bL4DD) LogError("https://github.com/SilvDev/Left4DHooks is not installed. Some features are disabled.");
+    if (!g_bL4DD) LogMessage("https://github.com/SilvDev/Left4DHooks is not installed. Some features are disabled.");
     if (!g_bLate) return; // Check if Finale is active on late plugin start
     g_bLate = false;
     if (g_bFinale || !g_bL4DD) return;
@@ -561,7 +561,7 @@ public void OnConfigsExecuted()
     g_bSoundsCached = false;
     if (!g_cvSounds.BoolValue || g_bDataFail || g_bModelFail) return;
     bool soundlib = GetFeatureStatus(FeatureType_Native, "GetSoundLengthFloat") == FeatureStatus_Available;
-    if (g_cvSoundLoop.BoolValue && !soundlib) LogError("https://github.com/Adrianilloo/soundlib is not installed. Looping sounds will not restart correctly.");
+    if (g_cvSoundLoop.BoolValue && !soundlib) LogMessage("https://github.com/Adrianilloo/soundlib is not installed. Looping sounds will not restart correctly.");
     StringMap precached = new StringMap(); // precache all unique sounds once
     PrecacheEmoteSoundList(g_Emotes, soundlib, precached);
     PrecacheEmoteSoundList(g_Dances, soundlib, precached);
@@ -1217,17 +1217,17 @@ void PerformEmote(int client, int target, int amount0)
         return;
     }
     int amount = GetAmount(amount0); // Rolls random emote/dance if needed
-    static bool FirstWarning; // Avoid overflow of client buffer
+    static int warned; // Avoid overflow of client buffer
     if ( amount<0 || amount>=numTotal )
     {
-        if (IsValidClient(client) && !FirstWarning)
+        if (IsValidClient(client) && warned!=client)
         {
             CPrintToChat(client, "%t", "INVALID_EMOTE_ID", 1, numTotal);
-            FirstWarning = true;
+            warned = client;
         }
         return;
     }
-    FirstWarning = false;
+    warned = -1;
     CreateEmote(target,amount,client);
 }
 
@@ -1616,17 +1616,21 @@ Action CreateEmote(int ent, int amount, int client = 0)
     }
     
     bool IsClient = EmoteClass==EMOTECLASS_PLAYER;
-    bool IsDancing = IsEntityDancing(ent); // verifies emoteRef as well
+    bool IsDancing = IsEntityDancing(ent); // this verifies emoteRef as well
+    bool IsAdmin = client==0 || ( IsValidClient(client) && CheckCommandAccess(client,"is_a_sm_admin",ADMFLAG_GENERIC,true) );
+
+    bool IgnoreCooldown = IsDancing && IsAdmin; // Ignore cooldown if entity is already dancing and admin/server forced another dance
+    if (!IgnoreCooldown && IsCooldown(ent))
+    {
+        if (IsClient && ent==client) CReplyToCommand(ent, "%t", "COOLDOWN_EMOTES");
+        return Plugin_Handled;
+    }
+    ApplyCooldown(ent);
+
     L4DTeam team = IsClient ? view_as<L4DTeam>(GetClientTeam(ent)) : L4DTeam_Infected;
 
     if (!IsDancing)
     {
-        if (IsCooldown(ent))
-        {
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "COOLDOWN_EMOTES");
-            return Plugin_Handled;
-        }
-        ApplyCooldown(ent);
         if (g_iFrameNoDancers!=0 && GetGameTickCount()==g_iFrameNoDancers)
         {
             if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
@@ -1671,10 +1675,6 @@ Action CreateEmote(int ent, int amount, int client = 0)
                 if (!CanWitchDance(ent)) return Plugin_Handled;
             }
         }
-    }
-    else
-    {
-        ApplyCooldown(ent);
     }
 
     static EmoteData data; // This is cached and stale for performance. Do not modify data, only read from it.
