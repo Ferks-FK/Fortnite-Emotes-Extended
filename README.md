@@ -18,8 +18,6 @@ The plugin is the same in both; only the emote model differs.
 
 [Left 4 DHooks](https://forums.alliedmods.net/showthread.php?t=321696) is optional but highly recommended to fix a few exploits.
 
-[soundlib](https://github.com/Adrianilloo/soundlib) is optional if you want looping sounds. As of writing the latest public release is broken and needs to be recompiled. For your convenience, we have included working L4D1/L4D2 binaries in the Releases page as a separate .zip file.
-
 ## Commands
 - **`sm_emoteids`** - List all Emote ID values. These are also displayed in the emotes/dances menus.
 - **`sm_emote` or `sm_dance`** - Open main menu, or supply Emote ID to do a specific emote/dance.
@@ -43,7 +41,6 @@ Emote ID `0` or `stop` stops the current dance/emote.
 V3.0.0 (22/12/2026)
 - All Special Infected can emote.
 - Common Infected and Witches can emote. See new cvars: `sm_emotes_pwitch` `sm_emotes_pcommon` `sm_emotes_lost`. They will stop emoting when disturbed to preserve gameplay, so if you want to see it in action, try to be stealthy!
-- Soundlib integrated to read mp3 file duration, to allow looping emotes/dances to continue playing audio. Also, a new category of explicitly non-looping sounds was added: "sound_intro". 
 - New `sm_emotes_sounds` cvar behavior: Sounds for 1:player,2:player+witch,3:all.
 - New cvars: `sm_emotes_loud`, `sm_emotes_soundvol`, `sm_emotes_soundlvl`, `sm_emotes_soundloop`, `sm_emotes_teleportfix`, `sm_emotes_crashguard`, `sm_emotes_max`.
 - v3 model is controlled with poseparameters to adjust the skeleton of the invisible dancing entity. Very short survivors like Rochelle and Zoey no longer look like stick figures when emoting. This also means survivors in L4D1 finally scale correctly to their body proportions.

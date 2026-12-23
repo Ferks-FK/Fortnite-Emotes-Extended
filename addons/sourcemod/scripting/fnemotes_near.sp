@@ -3,11 +3,10 @@
 #include <sdkhooks>
 #include <colors>
 #include <fnemotes>
+#include <soundduration>
 #undef REQUIRE_PLUGIN
 #include <adminmenu>
 #include <left4dhooks>
-#undef REQUIRE_EXTENSIONS
-#include <soundlib>
 
 #pragma semicolon 1
 #pragma newdecls required
@@ -173,8 +172,6 @@ public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max
     CreateNative("fnemotes_IsEntityEmoting", Native_IsEntityEmoting);
     CreateNative("fnemotes_StopEmote", Native_StopEmote);
     CreateNative("fnemotes_EmoteEntity", Native_EmoteEntity);
-    MarkNativeAsOptional("OpenSoundFile");
-    MarkNativeAsOptional("GetSoundLengthFloat");
     g_bLate = late;
     if (late) g_bMapStarted = true;
     return APLRes_Success;
@@ -260,7 +257,7 @@ public void OnPluginStart()
 
     g_cvSoundVolume  =  CreateConVar("sm_emotes_soundvol",         "1.0",  "Sound volume [0.0,1.0]. Sets maximum loudness.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
     g_cvSoundLevel  =   CreateConVar("sm_emotes_soundlvl",         "90",   "Sound level in dB [0,180]. Sets how quickly sound fades off.", FCVAR_NOTIFY, true, 0.0, true, 180.0);
-    g_cvSoundLoop  =    CreateConVar("sm_emotes_soundloop",        "1",    "Sounds will loop. Ignored if soundlib extension is not installed. MP3 VBR sounds cannot be used.", FCVAR_NOTIFY);
+    g_cvSoundLoop  =    CreateConVar("sm_emotes_soundloop",        "1",    "Sounds will loop.", FCVAR_NOTIFY);
     g_cvCooldown      = CreateConVar("sm_emotes_cooldown",         "1.0",  "Cooldown for emotes in seconds. -1 or 0 = no cooldown.", FCVAR_NOTIFY);
     g_cvFlagEmotesMenu= CreateConVar("sm_emotes_admin_flag_menu",  "",     "admin flag for emotes (empty for all players)");
     g_cvFlagDancesMenu= CreateConVar("sm_dances_admin_flag_menu",  "",     "admin flag for dances (empty for all players)");
@@ -560,31 +557,29 @@ public void OnConfigsExecuted()
 {
     g_bSoundsCached = false;
     if (!g_cvSounds.BoolValue || g_bDataFail || g_bModelFail) return;
-    bool soundlib = GetFeatureStatus(FeatureType_Native, "GetSoundLengthFloat") == FeatureStatus_Available;
-    if (g_cvSoundLoop.BoolValue && !soundlib) LogMessage("https://github.com/Adrianilloo/soundlib is not installed. Looping sounds will not restart correctly.");
     StringMap precached = new StringMap(); // precache all unique sounds once
-    PrecacheEmoteSoundList(g_Emotes, soundlib, precached);
-    PrecacheEmoteSoundList(g_Dances, soundlib, precached);
+    PrecacheEmoteSoundList(g_Emotes, precached);
+    PrecacheEmoteSoundList(g_Dances, precached);
     g_bSoundsCached = precached.Size>0;
     delete precached;
     Check_SNDCHAN();
 }
 
 // Precache ArrayList of EmoteData sound files
-void PrecacheEmoteSoundList(ArrayList list, bool soundlib, StringMap precached)
+void PrecacheEmoteSoundList(ArrayList list, StringMap precached)
 {
     EmoteData data;
     int size = sizeof(EmoteData);
     for (int i = 0; i < list.Length; i++)
     {
         list.GetArray(i, data, size);
-        PrecacheEmoteSounds(data.sound,       soundlib, precached);
-        PrecacheEmoteSounds(data.sound_intro, soundlib, precached);
+        PrecacheEmoteSounds(data.sound,       precached);
+        PrecacheEmoteSounds(data.sound_intro, precached);
     }
 }
 
 // Precache all comma-separated sounds
-void PrecacheEmoteSounds(const char[] sound, bool soundlib, StringMap precached)
+void PrecacheEmoteSounds(const char[] sound, StringMap precached)
 {
     char entry[ENTRY_SIZE];
     int offset, next;
@@ -594,14 +589,14 @@ void PrecacheEmoteSounds(const char[] sound, bool soundlib, StringMap precached)
         if (next == -1) strcopy(entry, ENTRY_SIZE, sound[offset]);
         ReplaceString(entry, ENTRY_SIZE, ",", "");
         TrimString(entry);
-        if (entry[0] && !precached.ContainsKey(entry) && PrecacheEmoteSound(entry, soundlib)) precached.SetValue(entry,1);
+        if (entry[0] && !precached.ContainsKey(entry) && PrecacheEmoteSound(entry)) precached.SetValue(entry,1);
         if (next == -1) break;
         offset += next;
     }
 }
 
 // Precache a single emote sound, skipping missing/bad files.
-bool PrecacheEmoteSound(const char[] soundName, bool fillDuration = false)
+bool PrecacheEmoteSound(const char[] soundName)
 {
     static char fullPath[PLATFORM_MAX_PATH];
     FormatEx(fullPath, PLATFORM_MAX_PATH, "%s%s.mp3", SOUND_BASE_FULL, soundName);
@@ -617,18 +612,19 @@ bool PrecacheEmoteSound(const char[] soundName, bool fillDuration = false)
         LogError("Emote sound precache failed: %s", precachePath);
         return false;
     }
-    if (fillDuration) StoreSoundDuration(precachePath);
+    StoreSoundDuration(fullPath, precachePath);
     AddFileToDownloadsTable(fullPath);
     return true;
 }
 
-stock void StoreSoundDuration(const char[] precachePath)
+void StoreSoundDuration(const char[] fullPath, const char[] precachePath)
 {
-    Handle hSound = OpenSoundFile(precachePath);
-    if (!hSound) return;
-    float duration = GetSoundLengthFloat(hSound);
-    delete hSound;
-    if (duration<=0.0) return;
+    float duration = GetSoundFileDuration(fullPath);
+    if (duration<=0.0)
+    {
+        LogError("Could not read sound duration: %s", fullPath);
+        return;
+    }
     if (g_SoundDuration==null) g_SoundDuration = new StringMap();
     g_SoundDuration.SetValue(precachePath,duration);
 }
@@ -2348,7 +2344,8 @@ stock bool CreateEmoteSound(int ent, int EmoteClass, bool ghost, const char[] so
     int chan = intro ? SNDCHAN_INTRO : GetChan();
     if (!intro)
     {
-        if (chan==SNDCHAN_AUTO || g_Dancers[g_iDancers[ent]].SNDCHAN!=chan) StopEmoteSound(ent);
+        // Only stop a sound that is still playing: a stop sent together with the restart can arrive late and mute the new sound
+        if (GetGameTime()<g_Dancers[g_iDancers[ent]].tSoundEnd && (chan==SNDCHAN_AUTO || g_Dancers[g_iDancers[ent]].SNDCHAN!=chan)) StopEmoteSound(ent);
         g_Dancers[g_iDancers[ent]].tSoundEnd = GetGameTime() + GetEmoteSoundDuration(relSoundPath);
         g_Dancers[g_iDancers[ent]].SNDCHAN = chan;
     }

@@ -43,10 +43,6 @@ jobs:
             cp "models/player/kodua/fnemotes_nearlycivilized_v3_l4d1.$ext" /tmp/package/l4d1/models/player/kodua/
           done
 
-          # Package L4D1/L4D2 soundlib binaries. Remove our release when the project is revived
-          mkdir -p /tmp/package/soundlib_l4d
-          cp -R tools/soundlib-* /tmp/package/soundlib_l4d/
-
       - name: Upload build archive for test runners
         uses: actions/upload-artifact@v7
         with:
@@ -104,7 +100,6 @@ jobs:
           for game in l4d1 l4d2; do
             tar -czf "${{ github.event.repository.name }}-$game-${{ env.RELEASE_VERSION }}.tar.gz" -C "artifacts/$game" .
           done
-          tar -czf "soundlib_l4d.tar.gz" -C "artifacts/soundlib_l4d" .
 
       - name: Release
         uses: svenstaro/upload-release-action@v2
