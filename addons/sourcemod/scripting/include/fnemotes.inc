@@ -3,6 +3,12 @@
 #endif
 #define _fnemotes_included_
 
+// Enum for random emote ID (0-based) to roll: all, emotes only, dances only, or stop.
+#define PERFORM_RANDOM_ALL -4
+#define PERFORM_RANDOM_EMOTE -3
+#define PERFORM_RANDOM_DANCE -2
+#define PERFORM_STOP -1
+
 /* Natives */
 
 /**
@@ -14,6 +20,14 @@
 native bool fnemotes_IsClientEmoting(int client);
 
 /**
+ * Checks enity's emote status
+ *
+ * @param client    Entity index
+ * @return          True / False
+ */
+native bool fnemotes_IsEntityEmoting(int entity);
+
+/**
  * Stops the client's emote, e.g. before changing their model.
  *
  * @param client    Client's id
@@ -21,22 +35,31 @@ native bool fnemotes_IsClientEmoting(int client);
  */
 native bool fnemotes_StopEmote(int client);
 
+/**
+ * Make entity index perform emote or dance given by 0-based ID, if they can dance.
+ *
+ * @param client    entity index
+ * @param amount    0-based Emote ID
+ * @return          true on success, false otherwise
+ */
+native bool fnemotes_EmoteEntity(int entity, int amount = PERFORM_RANDOM_ALL);
+
 /* Forwards */
 
 /**
- * Called before a client starts an emote
+ * Called before an entity starts an emote. Do not modify the entity, or create/stop emotes inside this callback.
  *
- * @param client    Client's id
- * @return          Plugin_Continue to allow, anything else to block
+ * @param entity    Entity index
+ * @return          Plugin_Continue to allow, anything else will force the entity to stop emoting.
  */
-forward Action fnemotes_OnEmote_Pre(int client);
+forward Action fnemotes_OnEmote_Pre(int entity);
 
 /**
- * When a client do a emote
+ * Called after an entity has started an emote.
  *
- * @param client    Client's id
+ * @param entity Entity index
  */
-forward void fnemotes_OnEmote(int client);
+forward void fnemotes_OnEmote(int entity);
 
 public SharedPlugin __pl_fnemotes =
 {
@@ -53,6 +76,8 @@ public SharedPlugin __pl_fnemotes =
 public void __pl_fnemotes_SetNTVOptional()
 {
     MarkNativeAsOptional("fnemotes_IsClientEmoting");
+    MarkNativeAsOptional("fnemotes_IsEntityEmoting");
     MarkNativeAsOptional("fnemotes_StopEmote");
+    MarkNativeAsOptional("fnemotes_EmoteEntity");
 }
 #endif

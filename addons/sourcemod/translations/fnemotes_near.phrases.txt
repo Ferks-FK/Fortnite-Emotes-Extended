@@ -55,9 +55,9 @@
 	}
     "INVALID_EMOTE_ID"
     {
-        "en"    "{darkred}[{blue}Emotes{darkred}] {default}Invalid Emote ID, Should be between (%d-%d)"
-        "tr"    "{darkred}[{blue}Emotes{darkred}] {default}Geçersiz Emote ID, (%d-%d) arasında olmalıdır"
-        "es"    "{darkred}[{blue}Emotes{darkred}] {default}Emote ID inválida, Debe estar entre (%d-%d)"
+        "en"    "{darkred}[{blue}Emotes{darkred}] {default}Invalid Emote ID, Should be between (%d-%d). Type sm_emoteids for more info."
+        "tr"    "{darkred}[{blue}Emotes{darkred}] {default}Geçersiz Emote ID, (%d-%d) arasında olmalıdır. Daha fazla bilgi için sm_emoteids yazın."
+        "es"    "{darkred}[{blue}Emotes{darkred}] {default}Emote ID inválida, Debe estar entre (%d-%d). Escribe sm_emoteids para más información."
     }
 	"RANDOM_EMOTE"
 	{

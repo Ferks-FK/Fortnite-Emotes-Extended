@@ -23,10 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ../plugins
+          test -f include/fnemotes.inc
           spcomp -i include -o ../plugins/fnemotes_near.smx fnemotes_near.sp
-
-      - name: Generate L4D1 model
-        run: python3 tools/make_l4d1_model.py
 
       - name: Create packages
         run: |
@@ -34,14 +32,15 @@ jobs:
           # Same plugin for both games; only the emote model differs.
           for game in l4d1 l4d2; do
             pkg=/tmp/package/$game
-            mkdir -p "$pkg/addons/sourcemod/plugins" "$pkg/addons/sourcemod/translations" "$pkg/models/player/kodua"
+            mkdir -p "$pkg/addons/sourcemod/plugins" "$pkg/addons/sourcemod/translations" "$pkg/addons/sourcemod/data" "$pkg/models/player/kodua"
             cp addons/sourcemod/plugins/*.smx "$pkg/addons/sourcemod/plugins/"
+            cp addons/sourcemod/data/* "$pkg/addons/sourcemod/data/"
             cp -R addons/sourcemod/translations/* "$pkg/addons/sourcemod/translations/"
             cp -R sound "$pkg/"
           done
           for ext in mdl vvd dx90.vtx; do
-            cp "models/player/kodua/fnemotes_nearlycivilized_v2.$ext"      /tmp/package/l4d2/models/player/kodua/
-            cp "models/player/kodua/fnemotes_nearlycivilized_v2_l4d1.$ext" /tmp/package/l4d1/models/player/kodua/
+            cp "models/player/kodua/fnemotes_nearlycivilized_v3_l4d2.$ext"      /tmp/package/l4d2/models/player/kodua/
+            cp "models/player/kodua/fnemotes_nearlycivilized_v3_l4d1.$ext" /tmp/package/l4d1/models/player/kodua/
           done
 
       - name: Upload build archive for test runners
