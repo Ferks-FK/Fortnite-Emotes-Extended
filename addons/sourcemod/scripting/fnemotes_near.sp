@@ -789,6 +789,7 @@ void Event_RoundStart(Event event, const char[] name, bool dontBroadcast)
     g_bSurvivorsLost = false;
     g_bFinale = false;
     g_bRoundEnd = false;
+    g_bMapStarted = true; // Versus halves restart the round without OnMapStart
     OnPluginEnd();
 }
 
