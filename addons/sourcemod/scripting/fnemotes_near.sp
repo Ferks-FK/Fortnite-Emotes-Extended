@@ -11,7 +11,7 @@
 #pragma semicolon 1
 #pragma newdecls required
 
-#define PLUGIN_VERSION "3.0.0"
+#define PLUGIN_VERSION "3.1.0"
 public Plugin myinfo =
 {
     name = "[L4D1/L4D2] Fortnite Emotes & Dances",
@@ -95,6 +95,7 @@ ConVar  g_cvHidePlayers, // Players only
         g_cvFastCull, // BONEMERGE_FASTCULL
         g_cvSafety, // Guard entity limit
         g_cvTeleportFix, // Players only
+        g_cvDamageStop, // Players only
         g_cvLoud;  // Sets SNDCHAN for emote sounds
 
 Handle  g_EmoteForward,
@@ -252,7 +253,9 @@ public void OnPluginStart()
 
     g_cvSounds  =       CreateConVar("sm_emotes_sounds",           "1",    "Sounds for 1:player,2:player+witch,3:all. Will activate on next map.", FCVAR_NOTIFY);
     g_cvSounds.AddChangeHook(Changed_SNDCHAN);
-    g_cvLoud =          CreateConVar("sm_emotes_loud",             "-1",   "-1 SNDCHAN_AUTO | 0 SNDCHAN_ITEM | 1 SNDCHAN_WEAPON. 1 can be VERY LOUD!", FCVAR_NOTIFY);
+    g_cvLoud = CreateConVar("sm_emotes_loud", "-1",
+    "Sound channel used by emote music. Use sm_emotes_soundvol to change the volume.\n-1 = Automatic (recommended).\n0 = Item channel. Using the flashlight cuts the music off.\n1 = Weapon channel. Can be VERY LOUD if sounds stack!",
+    FCVAR_NOTIFY);
     g_cvLoud.AddChangeHook(Changed_SNDCHAN);
 
     g_cvSoundVolume  =  CreateConVar("sm_emotes_soundvol",         "1.0",  "Sound volume [0.0,1.0]. Sets maximum loudness.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
@@ -269,6 +272,9 @@ public void OnPluginStart()
     g_cvTeleportFix =   CreateConVar("sm_emotes_teleportfix",      "1",    "(Players) Stop emote if player teleports.", FCVAR_NOTIFY);
     g_cvSafety =        CreateConVar("sm_emotes_crashguard",       "1",    "Prevents entities from being created close to MaxEntities.", FCVAR_NOTIFY);
 
+    g_cvDamageStop = CreateConVar("sm_emotes_damagestop", "2",
+    "(Players) Which damage stops a player's emote.\n0 = None.\n1 = Enemy team only, including common infected and witches.\n2 = Any damage, including friendly fire.",
+    FCVAR_NOTIFY, true, 0.0, true, 2.0);
 
     g_cvProbabilityWitch = CreateConVar("sm_emotes_pwitch", "0.00",
     "Probability for Witches to do a random dance on spawn. 0 to disable.",
@@ -514,6 +520,7 @@ int Native_EmoteEntity(Handle plugin, int numParams)
     int ent = GetNativeCell(1);
     if (ent<1 || ent>MAXENTITIES) return ThrowNativeError(SP_ERROR_NATIVE, "Invalid entity index %d", ent);
     int amount = (numParams>1) ? GetNativeCell(2) : PERFORM_RANDOM_ALL;
+    if (amount<PERFORM_RANDOM_ALL || amount>=numTotal) return false; // Invalid ID would leave the current emote running
     PerformEmote(0,ent,amount);
     return IsEntityDancing(ent);
 }
@@ -1470,7 +1477,6 @@ Action Menu_Dance(int client)
 
     menu.ExitButton     = true;
     menu.ExitBackButton = false;
-    menu.OptionFlags = menu.OptionFlags|MENUFLAG_NO_SOUND;
     menu.Display(client, MENU_TIME_FOREVER);
 
     return Plugin_Handled;
@@ -1519,7 +1525,6 @@ Action EmotesMenu(int client)
 
     menu.ExitButton     = true;
     menu.ExitBackButton = true;
-    menu.OptionFlags = menu.OptionFlags|MENUFLAG_NO_SOUND;
     menu.Display(client, MENU_TIME_FOREVER);
 
     return Plugin_Handled;
@@ -1569,7 +1574,6 @@ Action DancesMenu(int client)
 
     menu.ExitButton     = true;
     menu.ExitBackButton = true;
-    menu.OptionFlags = menu.OptionFlags|MENUFLAG_NO_SOUND;
     menu.Display(client, MENU_TIME_FOREVER);
 
     return Plugin_Handled;
@@ -1623,7 +1627,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     bool IgnoreCooldown = IsDancing && IsAdmin; // Ignore cooldown if entity is already dancing and admin/server forced another dance
     if (!IgnoreCooldown && IsCooldown(ent))
     {
-        if (IsClient && ent==client) CReplyToCommand(ent, "%t", "COOLDOWN_EMOTES");
+        if (IsClient && ent==client) CPrintToChat(ent, "%t", "COOLDOWN_EMOTES");
         return Plugin_Handled;
     }
     ApplyCooldown(ent);
@@ -1634,7 +1638,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     {
         if (g_iFrameNoDancers!=0 && GetGameTickCount()==g_iFrameNoDancers)
         {
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         switch (EmoteClass)
@@ -1643,27 +1647,27 @@ Action CreateEmote(int ent, int amount, int client = 0)
             {
                 if (!IsPlayerAlive(ent))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "MUST_BE_ALIVE");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "MUST_BE_ALIVE");
                     return Plugin_Handled;
                 }
                 if (!EmoteValidGround(ent))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "STAY_ON_GROUND");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "STAY_ON_GROUND");
                     return Plugin_Handled;
                 }
                 if (!IsDancing && GetEntPropEnt(ent, Prop_Send, "moveparent")>0)
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
                 if (IsThrowingRock(ent))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
                 if (!CanPlayerDance(ent,team))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
             }
@@ -1688,7 +1692,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     if (!data.intro[0])
     {
         StopEmote(ent);
-        if (IsClient && ent==client) CReplyToCommand(ent, "%t", "AMIN_1_INVALID");
+        if (IsClient && ent==client) CPrintToChat(ent, "%t", "AMIN_1_INVALID");
         return Plugin_Handled;
     }
 
@@ -1709,7 +1713,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (dancer<0)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
     }
@@ -1719,7 +1723,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         StopEmote(ent);
         if ( GetEntityMoveType(ent) == MOVETYPE_NONE || (IsClient && !DropCarryable(ent)) )
         {
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
     }
@@ -1747,7 +1751,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (GetSafeFreeEdicts(need_edicts)<need_edicts)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         if (IsClient) GetClientModel(ent, model, PLATFORM_MAX_PATH);
@@ -1772,7 +1776,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (res != Plugin_Continue)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
     }
@@ -1783,7 +1787,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (EmoteEnt<=0 || !IsValidEntity(EmoteEnt))
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         DispatchKeyValue(EmoteEnt, "targetname",            "emote");
@@ -1912,7 +1916,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (skin<=0 || !IsValidEntity(skin))
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         DispatchKeyValue(skin, "targetname",            "emote_skin");
@@ -2026,9 +2030,20 @@ Action CreateEmote(int ent, int amount, int client = 0)
     return Plugin_Handled;
 }
 
+// Does damage from attacker stop the emote of victim? Common infected and witches always stop.
+bool DamageStopsEmote(int victim, int attacker)
+{
+    if (victim>MaxClients || g_cvDamageStop.IntValue==2) return true;
+    if (g_cvDamageStop.IntValue==0) return false;
+    int EmoteClass = GetEmoteClass(attacker);
+    if (EmoteClass==EMOTECLASS_INVALID) return false; // World damage has no team
+    bool infected = EmoteClass!=EMOTECLASS_PLAYER || view_as<L4DTeam>(GetClientTeam(attacker))==L4DTeam_Infected;
+    return infected != (view_as<L4DTeam>(GetClientTeam(victim))==L4DTeam_Infected);
+}
+
 Action DancerTraceAttack(int victim, int &attacker, int &inflictor, float &damage, int &damagetype, int &ammotype, int hitbox, int hitgroup)
 {
-    if (damage<=0.0) return Plugin_Continue;
+    if (damage<=0.0 || !DamageStopsEmote(victim,attacker)) return Plugin_Continue;
     SDKUnhook(victim,SDKHook_TraceAttack,DancerTraceAttack);
     if (IsEntityDancing(victim)) StopEmote(victim);
     return Plugin_Continue;
@@ -2036,7 +2051,7 @@ Action DancerTraceAttack(int victim, int &attacker, int &inflictor, float &damag
 
 Action DancerTakeDamage(int victim, int &attacker, int &inflictor, float &damage, int &damagetype)
 {
-    if (damage<=0.0) return Plugin_Continue;
+    if (damage<=0.0 || !DamageStopsEmote(victim,attacker)) return Plugin_Continue;
     SDKUnhook(victim,SDKHook_OnTakeDamage,DancerTakeDamage);
     if (IsEntityDancing(victim)) StopEmote(victim);
     return Plugin_Continue;
