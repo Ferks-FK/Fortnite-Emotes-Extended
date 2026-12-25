@@ -262,7 +262,7 @@
 		"en"			"Hot Stuff"
 		"tr"			"Sıcak sayfalar"
 		"es"			"Cosas Calientes"
-		"pt"			"Coisa Quente"
+		"pt"			"Hot Stuff"
 	}
 	"Emote_IBreakYou"
 	{
@@ -390,8 +390,6 @@
 		"es"			"The Silencer"
 		"pt"			"The Silencer"
 	}
-
-	// ── Dances (IDs 38–121, gerados pelo código) ───────────────
 
 	"DanceMoves"
 	{
