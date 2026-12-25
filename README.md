@@ -43,6 +43,7 @@ V3.1.0 (25/12/2026)
 - New cvar `sm_emotes_damagestop`: which damage stops a player's emote (`0` none, `1` enemy only, `2` any).
 - Fixed emotes staying disabled in the second half of versus after survivors reached the saferoom.
 - The reason an emote is refused now also shows in chat when picking it from the menu.
+- The cooldown no longer starts when an emote is refused.
 - Menu sounds are back.
 - Added Brazilian Portuguese translation.
 

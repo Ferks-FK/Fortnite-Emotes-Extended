@@ -1630,7 +1630,6 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (IsClient && ent==client) CPrintToChat(ent, "%t", "COOLDOWN_EMOTES");
         return Plugin_Handled;
     }
-    ApplyCooldown(ent);
 
     L4DTeam team = IsClient ? view_as<L4DTeam>(GetClientTeam(ent)) : L4DTeam_Infected;
 
@@ -2019,6 +2018,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     
     g_Dancers[dancer].amount = amount;
     g_Dancers[dancer].driver_animation = data.driver_animation;
+    ApplyCooldown(ent); // Only once the emote is running, refused attempts must not trigger it
 
     if (g_EmoteForward != null)
     {
