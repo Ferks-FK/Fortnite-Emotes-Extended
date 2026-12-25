@@ -44,6 +44,7 @@ V3.1.0 (25/12/2026)
 - Fixed emotes staying disabled in the second half of versus after survivors reached the saferoom.
 - The reason an emote is refused now also shows in chat when picking it from the menu.
 - Menu sounds are back.
+- Added Brazilian Portuguese translation.
 
 V3.0.0 (22/12/2026)
 - All Special Infected can emote.
