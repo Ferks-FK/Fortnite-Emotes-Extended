@@ -11,7 +11,7 @@
 #pragma semicolon 1
 #pragma newdecls required
 
-#define PLUGIN_VERSION "3.1.0"
+#define PLUGIN_VERSION "3.2.0"
 public Plugin myinfo =
 {
     name = "[L4D1/L4D2] Fortnite Emotes & Dances",
@@ -1645,7 +1645,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     bool IgnoreCooldown = IsDancing && IsAdmin; // Ignore cooldown if entity is already dancing and admin/server forced another dance
     if (!IgnoreCooldown && IsCooldown(ent))
     {
-        if (IsClient && ent==client) CReplyToCommand(ent, "%t", "COOLDOWN_EMOTES");
+        if (IsClient && ent==client) CPrintToChat(ent, "%t", "COOLDOWN_EMOTES");
         return Plugin_Handled;
     }
 
@@ -1657,7 +1657,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     {
         if (g_iFrameNoDancers!=0 && GetGameTickCount()==g_iFrameNoDancers)
         {
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t 1", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t 1", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         switch (EmoteClass)
@@ -1666,33 +1666,33 @@ Action CreateEmote(int ent, int amount, int client = 0)
             {
                 if (!IsPlayerAlive(ent))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "MUST_BE_ALIVE");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "MUST_BE_ALIVE");
                     return Plugin_Handled;
                 }
                 if (VelocityTooBig(ent))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "MUST_STAND_STILL");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "MUST_STAND_STILL");
                     return Plugin_Handled;
                 }
                 ground = GetPlayerGroundEnt(ent);
                 if (ground<0 || GetEntityMoveType(ent)==MOVETYPE_LADDER)
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "STAY_ON_GROUND");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "STAY_ON_GROUND");
                     return Plugin_Handled;
                 }
                 if (!IsDancing && GetEntPropEnt(ent, Prop_Send, "moveparent")>0)
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t 2", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t 2", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
                 if (IsThrowingRock(ent))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t 3", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t 3", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
                 if (!CanPlayerDance(ent,team))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t 4", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t 4", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
             }
@@ -1719,7 +1719,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     if (!data.intro[0])
     {
         StopEmote(ent);
-        if (IsClient && ent==client) CReplyToCommand(ent, "%t", "AMIN_1_INVALID");
+        if (IsClient && ent==client) CPrintToChat(ent, "%t", "AMIN_1_INVALID");
         return Plugin_Handled;
     }
 
@@ -1740,7 +1740,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (dancer<0)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t 5", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t 5", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
     }
@@ -1768,7 +1768,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (GetSafeFreeEdicts(need_edicts)<need_edicts)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t 6", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t 6", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         if (IsClient) GetClientModel(ent, model, PLATFORM_MAX_PATH);
@@ -1793,7 +1793,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (res != Plugin_Continue)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t 7", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t 7", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
     }
@@ -1804,7 +1804,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         StopEmote(ent);
         if ( GetEntityMoveType(ent)==MOVETYPE_NONE || (IsClient && !DropCarryable(ent)) )
         {
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t 8", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t 8", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
 
@@ -1812,7 +1812,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (EmoteEnt<=0 || !IsValidEntity(EmoteEnt))
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t 9", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t 9", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         DispatchKeyValue(EmoteEnt, "targetname",            "emote");
@@ -1949,7 +1949,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (skin<=0 || !IsValidEntity(skin))
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t 10", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t 10", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         if (skin<=MAXENTITIES) g_iDancers[skin] = dancer;
