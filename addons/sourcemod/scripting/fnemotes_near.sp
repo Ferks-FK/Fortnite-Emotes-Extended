@@ -256,7 +256,9 @@ public void OnPluginStart()
 
     g_cvSounds  =       CreateConVar("sm_emotes_sounds",           "1",    "Sounds for 1:player,2:player+witch,3:all. Will activate on next map.", FCVAR_NOTIFY);
     g_cvSounds.AddChangeHook(Changed_SNDCHAN);
-    g_cvLoud =          CreateConVar("sm_emotes_loud",             "-1",   "-1 SNDCHAN_AUTO | 0 SNDCHAN_ITEM | 1 SNDCHAN_WEAPON. 1 can be VERY LOUD!", FCVAR_NOTIFY);
+    g_cvLoud = CreateConVar("sm_emotes_loud", "-1",
+    "Sound channel used by emote music. Use sm_emotes_soundvol to change the volume.\n-1 = Automatic (recommended).\n0 = Item channel. Using the flashlight cuts the music off.\n1 = Weapon channel. Can be VERY LOUD if sounds stack!",
+    FCVAR_NOTIFY);
     g_cvLoud.AddChangeHook(Changed_SNDCHAN);
 
     g_cvSoundVolume  =  CreateConVar("sm_emotes_soundvol",         "1.0",  "Sound volume [0.0,1.0]. Sets maximum loudness.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
@@ -546,6 +548,7 @@ int Native_EmoteEntity(Handle plugin, int numParams)
     int ent = GetNativeCell(1);
     if (ent<1 || ent>MAXENTITIES) return ThrowNativeError(SP_ERROR_NATIVE, "Invalid entity index %d", ent);
     int amount = (numParams>1) ? GetNativeCell(2) : PERFORM_RANDOM_ALL;
+    if (amount<PERFORM_RANDOM_ALL || amount>=numTotal) return false; // Invalid ID would leave the current emote running
     PerformEmote(0,ent,amount);
     return IsEntityDancing(ent);
 }
@@ -821,6 +824,7 @@ void Event_RoundStart(Event event, const char[] name, bool dontBroadcast)
     g_bSurvivorsLost = false;
     g_bFinale = false;
     g_bRoundEnd = false;
+    g_bMapStarted = true; // Versus halves restart the round without OnMapStart
     OnPluginEnd();
 }
 
@@ -1496,7 +1500,6 @@ Action Menu_Dance(int client)
 
     menu.ExitButton     = true;
     menu.ExitBackButton = false;
-    menu.OptionFlags = menu.OptionFlags|MENUFLAG_NO_SOUND;
     menu.Display(client, MENU_TIME_FOREVER);
 
     return Plugin_Handled;
@@ -1545,7 +1548,6 @@ Action EmotesMenu(int client)
 
     menu.ExitButton     = true;
     menu.ExitBackButton = true;
-    menu.OptionFlags = menu.OptionFlags|MENUFLAG_NO_SOUND;
     menu.Display(client, MENU_TIME_FOREVER);
 
     return Plugin_Handled;
@@ -1595,7 +1597,6 @@ Action DancesMenu(int client)
 
     menu.ExitButton     = true;
     menu.ExitBackButton = true;
-    menu.OptionFlags = menu.OptionFlags|MENUFLAG_NO_SOUND;
     menu.Display(client, MENU_TIME_FOREVER);
 
     return Plugin_Handled;
@@ -2057,6 +2058,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     
     g_Dancers[dancer].amount = amount;
     g_Dancers[dancer].driver_animation = data.driver_animation;
+    ApplyCooldown(ent); // Only once the emote is running, refused attempts must not trigger it
 
     if (g_EmoteForward != null)
     {
@@ -2066,6 +2068,17 @@ Action CreateEmote(int ent, int amount, int client = 0)
     }
     
     return Plugin_Handled;
+}
+
+// Does damage from attacker stop the emote of victim? Common infected and witches always stop.
+bool DamageStopsEmote(int victim, int attacker)
+{
+    if (victim>MaxClients || g_cvDamageStop.IntValue==2) return true;
+    if (g_cvDamageStop.IntValue==0) return false;
+    int EmoteClass = GetEmoteClass(attacker);
+    if (EmoteClass==EMOTECLASS_INVALID) return false; // World damage has no team
+    bool infected = EmoteClass!=EMOTECLASS_PLAYER || view_as<L4DTeam>(GetClientTeam(attacker))==L4DTeam_Infected;
+    return infected != (view_as<L4DTeam>(GetClientTeam(victim))==L4DTeam_Infected);
 }
 
 Action DancerTraceAttack(int victim, int &attacker, int &inflictor, float &damage, int &damagetype, int &ammotype, int hitbox, int hitgroup)
