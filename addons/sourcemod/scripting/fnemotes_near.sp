@@ -2070,17 +2070,6 @@ Action CreateEmote(int ent, int amount, int client = 0)
     return Plugin_Handled;
 }
 
-// Does damage from attacker stop the emote of victim? Common infected and witches always stop.
-bool DamageStopsEmote(int victim, int attacker)
-{
-    if (victim>MaxClients || g_cvDamageStop.IntValue==2) return true;
-    if (g_cvDamageStop.IntValue==0) return false;
-    int EmoteClass = GetEmoteClass(attacker);
-    if (EmoteClass==EMOTECLASS_INVALID) return false; // World damage has no team
-    bool infected = EmoteClass!=EMOTECLASS_PLAYER || view_as<L4DTeam>(GetClientTeam(attacker))==L4DTeam_Infected;
-    return infected != (view_as<L4DTeam>(GetClientTeam(victim))==L4DTeam_Infected);
-}
-
 Action DancerTraceAttack(int victim, int &attacker, int &inflictor, float &damage, int &damagetype, int &ammotype, int hitbox, int hitgroup)
 {
     if (damage<=0.0 || !DamageStopsEmote(victim,attacker)) return Plugin_Continue;
