@@ -29,6 +29,12 @@
 		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Bunu kullanmak için haraket etmemelisin!"		
 		"es"			"{darkred}[{blue}Emotes{darkred}] {default}Debes estar en el suelo para usar eso!"
 	}
+	"MUST_STAND_STILL"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You must stand still to use emotes."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}İfadeleri kullanmak için sabit durmalısın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Debes quedarte quieto para usar gestos."
+	}
 	"COOLDOWN_EMOTES"
 	{
 		"en"			"{darkred}[{blue}Emotes{darkred}] {default}Is on cooldown"

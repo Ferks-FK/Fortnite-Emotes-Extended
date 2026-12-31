@@ -11,7 +11,7 @@
 #pragma semicolon 1
 #pragma newdecls required
 
-#define PLUGIN_VERSION "3.0.0"
+#define PLUGIN_VERSION "3.1.0"
 public Plugin myinfo =
 {
     name = "[L4D1/L4D2] Fortnite Emotes & Dances",
@@ -42,11 +42,12 @@ public Plugin myinfo =
 #define MAXENTITIES 2048 // For static arrays
 #define MAXDANCERS  MAXPLAYERS
 
-// Enum for classnames that can emote/dance
+// Enum for relevant classnames. >=0 values can emote/dance
+#define EMOTECLASS_ELEVATOR -2 // func_elevator, func_movelinear, func_door, etc...
 #define EMOTECLASS_INVALID  -1
-#define EMOTECLASS_PLAYER    0
-#define EMOTECLASS_INFECTED  1
-#define EMOTECLASS_WITCH     2
+#define EMOTECLASS_PLAYER    0 // player
+#define EMOTECLASS_INFECTED  1 // infected
+#define EMOTECLASS_WITCH     2 // witch
 
 #define LONGEST_SOUND 75.0 // emote_macaroon_music
 #define ANIM_RESTART_GUARD 0.1
@@ -121,6 +122,7 @@ int g_iFrameNoDancers;   // Last tick when all dancers were busy
 
 float  g_fLastAngles[MAXPLAYERS+1][3],
        g_fLastPosition[MAXPLAYERS+1][3],
+       g_fGroundPos[MAXPLAYERS+1][3],
        g_fLastDance[MAXPLAYERS+1], // Last dance GameTime. Restrict movetype restore only to clients who danced recently
        vOOB[3], // Vector position outside of playable bounds, for cleanup
        g_fCooldown[MAXENTITIES+1]; // "Cooldown until" timestamp
@@ -147,6 +149,7 @@ enum struct Dancer
     int SNDCHAN;            // ent -> sound channel where sound is playing
     bool hasIntro;          // emoteRef -> sync -> fire CreateEmote() if emote/dance has intro separate from loop
     float tAnimStart;       // emoteRef -> GetGameTime() of the last animation restart (by plugin or engine)
+    int groundRef;          // emoteRef -> what it was parented to (func_elevator, func_movelinear, func_door, etc.)
 }
 
 Dancer g_Dancers[MAXDANCERS];
@@ -298,9 +301,10 @@ public void OnPluginStart()
     // Initialize dancers
     for (int i = 0; i < MAXDANCERS; i++)
     {
-        g_Dancers[i].tSoundEnd = -1.0;
-        g_Dancers[i].emoteRef =  INVALID_ENT_REFERENCE;
-        g_Dancers[i].skinRef =   INVALID_ENT_REFERENCE;
+        g_Dancers[i].tSoundEnd =   -1.0;
+        g_Dancers[i].emoteRef =    INVALID_ENT_REFERENCE;
+        g_Dancers[i].skinRef =     INVALID_ENT_REFERENCE;
+        g_Dancers[i].groundRef =   INVALID_ENT_REFERENCE;
     }
 
     g_bDataFail = !ReadData();
@@ -414,9 +418,10 @@ public void OnEntityCreated(int entity, const char[] classname)
         }
         case 'p':
         {
-            if (strcmp(classname,"point_push",false)==0) g_bAnyPointPush = true;
+            if (!g_bAnyPointPush && strcmp(classname,"point_push",false)==0) g_bAnyPointPush = true;
         }
     }
+    if (0<entity<=MAXENTITIES) g_iDancers[entity] = -1;
 }
 
 void SpawnPost(int entity)
@@ -451,7 +456,30 @@ Action Timer_RandomDance(Handle timer, int entref)
 
 public void OnEntityDestroyed(int entity)
 {
-    TerminateEmote(entity);
+    if (entity<0 || entity>MAXENTITIES)
+    {
+        entity = EntRefToEntIndex(entity); // could be a reference
+        if (entity<0 || entity>MAXENTITIES) return;
+    }
+    int dancer = g_iDancers[entity];
+    if (dancer<0) return;
+    if (GetEmoteClass(entity)==EMOTECLASS_ELEVATOR)
+    {
+        for (int i = 0; i < MAXDANCERS; i++)
+        {
+            if (g_Dancers[i].ent<=0) continue;
+            if (g_Dancers[i].groundRef==INVALID_ENT_REFERENCE) continue;
+            int ground = EntRefToEntIndex(g_Dancers[i].groundRef);
+            if (ground<=0 || ground==entity) StopDancer(i);
+        }
+    }
+    else
+    {
+        if (g_Dancers[dancer].ent==entity)                              TerminateEmote(entity);
+        else if (g_Dancers[dancer].emoteRef==EntIndexToEntRef(entity))  StopDancer(dancer);
+        else if (g_Dancers[dancer].skinRef==EntIndexToEntRef(entity))   StopDancer(dancer);
+    }
+    g_iDancers[entity] = -1;
 }
 
 public void OnPluginEnd()
@@ -946,6 +974,7 @@ Action Command_List_Emotes(int client, int args)
 // Count number of active dancing entities
 Action Command_Active_Emotes(int client, int args)
 {
+    ReplyToCommand(client, "g_bMapStarted %d g_bDataFail %d g_bModelFail %d", g_bMapStarted, g_bDataFail, g_bModelFail);
     int total, player, infected, witch;
     for (int i=0;i<MAXDANCERS;i++)
     {
@@ -1257,32 +1286,26 @@ stock void SetVisibility(int ent, bool visible)
     ChangeEdictState(ent);
 }
 
-// Returns number of non-reserved free edict slots (<=0 if none are available).
-// Scans edict list from the top if needed. Exits early when >num free slots are found.
-stock int GetSafeFreeEdicts(int num = 1, int reserve = 100, int max_fails = 10)
+// Returns number of non-reserved free edict slots (<num if there aren't enough).
+// Scans edict list from the top. All calls within a tick share one scan, and a successful call claims num slots.
+stock int GetSafeFreeEdicts(int num = 1, int reserve = 100)
 {
     if (!g_cvSafety.BoolValue) return num;
-    int max = GetMaxEntities()-reserve;
-    int curr = GetEntityCount(); // this is somewhat stale, lowers only on map change
-    int free = max-curr;
-    if (free>=num) return free; // fast path
-    int fails;
-    curr -= 1; // GetEntityCount() counts 1,2,3... ; entity indices are 0,1,2,...
-    while (free<num && curr>MaxClients)
+    static int tick = -1, curr, free;
+    if (tick!=GetGameTickCount())
     {
-        if (!IsValidEdict(curr)) // there's a 1.0s engine cooldown so this may not be foolproof. flag indices as "hot"
-        {
-            free += 1;
-            fails = 0;
-        }
-        else
-        {
-            fails += 1;
-            if (fails>=max_fails) break;
-        }
-        curr -= 1;
+        tick = GetGameTickCount();
+        curr = GetEntityCount(); // this is somewhat stale, lowers only on map change
+        free = GetMaxEntities()-reserve-curr; // negative when close to the limit
     }
-    return free;
+    while (free<num && curr>(MaxClients+1))
+    {
+        curr -= 1;
+        if (!IsValidEdict(curr)) free += 1;
+    }
+    if (free<num) return free;
+    free -= num; // the caller is about to use these
+    return num;
 }
 
 // Remove GameTime() cooldown. Fires only when entities are created/destroyed
@@ -1595,12 +1618,12 @@ int MenuHandlerDances(Menu menu, MenuAction action, int param1, int param2)
 }
 
 static int amount_cached = -1;
-static bool inPreForward;
+static int inPreForward = -1;
 
 // Make ent dance using 0-based EmoteID amount. client is who ordered CreateEmote (for feedback information)
 Action CreateEmote(int ent, int amount, int client = 0)
 {
-    if (inPreForward) return Plugin_Handled; // Dealing with recursion
+    if (inPreForward!=-1 && inPreForward==GetGameTickCount()) return Plugin_Handled; // Dealing with recursion
     
     if (!g_bMapStarted || g_bDataFail || g_bModelFail || amount<0 || amount>=numTotal)
     {
@@ -1625,15 +1648,16 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (IsClient && ent==client) CReplyToCommand(ent, "%t", "COOLDOWN_EMOTES");
         return Plugin_Handled;
     }
-    ApplyCooldown(ent);
 
     L4DTeam team = IsClient ? view_as<L4DTeam>(GetClientTeam(ent)) : L4DTeam_Infected;
+
+    int ground = -1;
 
     if (!IsDancing)
     {
         if (g_iFrameNoDancers!=0 && GetGameTickCount()==g_iFrameNoDancers)
         {
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CReplyToCommand(ent, "%t 1", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         switch (EmoteClass)
@@ -1645,24 +1669,30 @@ Action CreateEmote(int ent, int amount, int client = 0)
                     if (IsClient && ent==client) CReplyToCommand(ent, "%t", "MUST_BE_ALIVE");
                     return Plugin_Handled;
                 }
-                if (!EmoteValidGround(ent))
+                if (VelocityTooBig(ent))
+                {
+                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "MUST_STAND_STILL");
+                    return Plugin_Handled;
+                }
+                ground = GetPlayerGroundEnt(ent);
+                if (ground<0 || GetEntityMoveType(ent)==MOVETYPE_LADDER)
                 {
                     if (IsClient && ent==client) CReplyToCommand(ent, "%t", "STAY_ON_GROUND");
                     return Plugin_Handled;
                 }
                 if (!IsDancing && GetEntPropEnt(ent, Prop_Send, "moveparent")>0)
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CReplyToCommand(ent, "%t 2", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
                 if (IsThrowingRock(ent))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CReplyToCommand(ent, "%t 3", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
                 if (!CanPlayerDance(ent,team))
                 {
-                    if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CReplyToCommand(ent, "%t 4", "CANNOT_USE_NOW");
                     return Plugin_Handled;
                 }
             }
@@ -1676,6 +1706,8 @@ Action CreateEmote(int ent, int amount, int client = 0)
             }
         }
     }
+
+    ApplyCooldown(ent);
 
     static EmoteData data; // This is cached and stale for performance. Do not modify data, only read from it.
     if (amount_cached!=amount)
@@ -1708,17 +1740,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (dancer<0)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
-            return Plugin_Handled;
-        }
-    }
-
-    if (EmoteEnt<=0)
-    {
-        StopEmote(ent);
-        if ( GetEntityMoveType(ent) == MOVETYPE_NONE || (IsClient && !DropCarryable(ent)) )
-        {
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CReplyToCommand(ent, "%t 5", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
     }
@@ -1746,7 +1768,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (GetSafeFreeEdicts(need_edicts)<need_edicts)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CReplyToCommand(ent, "%t 6", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         if (IsClient) GetClientModel(ent, model, PLATFORM_MAX_PATH);
@@ -1756,11 +1778,11 @@ Action CreateEmote(int ent, int amount, int client = 0)
     if (g_EmoteForward_Pre != null)
     {
         Action res = Plugin_Continue;
-        inPreForward = true;
+        inPreForward = GetGameTickCount();
         Call_StartForward(g_EmoteForward_Pre);
         Call_PushCell(ent);
         int error = Call_Finish(res); // this can throw an exception in SM 1.12 https://github.com/alliedmodders/sourcemod/pull/2510
-        inPreForward = false;
+        inPreForward = -1;
         // External plugin could have done anything, so we need to be careful at this point. Resorting to cheap checks.
         if (res == Plugin_Continue)
         {
@@ -1771,18 +1793,26 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (res != Plugin_Continue)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CReplyToCommand(ent, "%t 7", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
     }
 
     if (EmoteEnt<=0)
     {
+        
+        StopEmote(ent);
+        if ( GetEntityMoveType(ent)==MOVETYPE_NONE || (IsClient && !DropCarryable(ent)) )
+        {
+            if (IsClient && ent==client) CReplyToCommand(ent, "%t 8", "CANNOT_USE_NOW");
+            return Plugin_Handled;
+        }
+
         EmoteEnt = CreateEntityByName("prop_dynamic_override");
         if (EmoteEnt<=0 || !IsValidEntity(EmoteEnt))
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CReplyToCommand(ent, "%t 9", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
         DispatchKeyValue(EmoteEnt, "targetname",            "emote");
@@ -1797,18 +1827,14 @@ Action CreateEmote(int ent, int amount, int client = 0)
         DispatchSpawn(EmoteEnt);
         SetEntPropEnt(EmoteEnt, Prop_Send, "m_hOwnerEntity", ent);
 
-        // gvazdas: this is to avoid PVS related issues when a prop_dynamic_ornament or any other entity is parented to the client
-        // If not set this results in very inconsistent visibility/networking in the Parent/Child hierarchy downstream
-        // For example, in L4D2, attach a glowing ornament to client, go outside of that client's PVS and cycle dances on them.
-        // Ornament will randomly warp to map origin until you're back in the PVS.
-        SET_TRANSMIT_ALWAYS(EmoteEnt);
-
         g_iDancers[ent] = dancer;
+        if (EmoteEnt<=MAXENTITIES) g_iDancers[EmoteEnt] = dancer;
         g_Dancers[dancer].ent = ent;
         g_Dancers[dancer].emoteRef =   EntIndexToEntRef(EmoteEnt);
         g_Dancers[dancer].modelIndex = GetEntProp(ent, Prop_Send, "m_nModelIndex");
         g_Dancers[dancer].movetype =   GetEntityMoveType(ent);
         g_Dancers[dancer].sequence =   GetEntProp(ent, Prop_Send, "m_nSequence");
+        g_Dancers[dancer].groundRef =  INVALID_ENT_REFERENCE;
 
         float vec[3], ang[3];
         if (IsClient)
@@ -1832,13 +1858,24 @@ Action CreateEmote(int ent, int amount, int client = 0)
         {
             case EMOTECLASS_PLAYER:
             {
-                // Player will bonemerge to emote entity
                 TeleportEntity(ent, NULL_VECTOR, NULL_VECTOR, {0.0,0.0,0.0}); // fix camera bob
                 TeleportEntity(EmoteEnt, vec, ang, NULL_VECTOR);
+                if (ground>0 && IsValidEntity(ground))
+                {
+                    g_Dancers[dancer].groundRef = EntIndexToEntRef(ground);
+                    GetEntPropVector(ground, Prop_Data, "m_vecAbsOrigin", g_fGroundPos[ent]);
+                    if (GetEmoteClass(ground)==EMOTECLASS_ELEVATOR) // parent to elevator
+                    {
+                        SetVariantString("!activator");
+                        AcceptEntityInput(EmoteEnt, "SetParent", ground);
+                        if (ground<=MAXENTITIES) g_iDancers[ground] = dancer;
+                        SET_TRANSMIT_ALWAYS(ground);
+                    }
+                }
                 SetVariantString("!activator");
                 AcceptEntityInput(ent, "SetParent", EmoteEnt);
-                TeleportEntity(ent,{0.0,0.0,0.0},{0.0,0.0,0.0},{0.0,0.0,0.0});
-                SetCam(ent,team);
+                TeleportEntity(ent, {0.0,0.0,0.0}, {0.0,0.0,0.0}, {0.0,0.0,0.0});
+                SetCam(ent, team);
             }
             case EMOTECLASS_WITCH:
             {
@@ -1861,6 +1898,8 @@ Action CreateEmote(int ent, int amount, int client = 0)
                 SDKHook(ent,SDKHook_Think,ThinkInfected);
             }
         }
+
+        SET_TRANSMIT_ALWAYS(EmoteEnt);
 
         SDKUnhook(ent, SDKHook_TraceAttack,  DancerTraceAttack);
         SDKUnhook(ent, SDKHook_OnTakeDamage, DancerTakeDamage);
@@ -1893,8 +1932,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     {
         for (int i = 1; i <= MaxClients; i++)
         {
-            if ( !g_bHooked[i] && IsClientInGame(i) && IsPlayerAlive(i)
-                && GetClientTeam(i) != GetClientTeam(ent) )
+            if (!g_bHooked[i] && IsClientInGame(i))
             {
                 SDKHook(i, SDKHook_SetTransmit, SetTransmit);
                 g_bHooked[i] = true;
@@ -1911,9 +1949,10 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (skin<=0 || !IsValidEntity(skin))
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CReplyToCommand(ent, "%t", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CReplyToCommand(ent, "%t 10", "CANNOT_USE_NOW");
             return Plugin_Handled;
         }
+        if (skin<=MAXENTITIES) g_iDancers[skin] = dancer;
         DispatchKeyValue(skin, "targetname",            "emote_skin");
         DispatchKeyValue(skin, "model",                 model);
         DispatchKeyValue(skin, "solid",                 "0");
@@ -2036,6 +2075,18 @@ Action DancerTraceAttack(int victim, int &attacker, int &inflictor, float &damag
 Action DancerTakeDamage(int victim, int &attacker, int &inflictor, float &damage, int &damagetype)
 {
     if (damage<=0.0) return Plugin_Continue;
+    if (IsEntityDancing(victim))
+    {
+        int ground = EntRefToEntIndex(g_Dancers[g_iDancers[victim]].groundRef);
+        if (GetEmoteClass(ground)==EMOTECLASS_ELEVATOR)
+        {
+            // Ignore crush damage from elevator, allow damage from player,witch,infected,etc.
+            if (damagetype&DMG_CRUSH && GetEmoteClass(attacker)<=EMOTECLASS_INVALID) return Plugin_Handled;
+            // char class[64] = "none";
+            // if (inflictor>=0 && IsValidEntity(inflictor)) GetEntityClassname(inflictor, class, sizeof(class));
+            // LogMessage("DancerTakeDamage: ground %d inflictor %d (%s) attacker %d damage %f type %d", ground, inflictor, class, attacker, damage, damagetype);
+        }
+    }
     SDKUnhook(victim,SDKHook_OnTakeDamage,DancerTakeDamage);
     if (IsEntityDancing(victim)) StopEmote(victim);
     return Plugin_Continue;
@@ -2075,9 +2126,10 @@ stock bool CanPlayerDance(const int client, L4DTeam team)
 
 stock bool VelocityTooBig(int client)
 {
+    if (g_bRoundEnd) return false;
     float vel[3];
-    GetEntPropVector(client, Prop_Data, "m_vecAbsVelocity", vel);
-    return GetVectorLength(vel,true)>0.0;
+    GetEntPropVector(client, Prop_Data, "m_vecVelocity", vel);
+    return GetVectorLength(vel,true)>1.0;
 }
 
 stock bool CanInfectedDance(int ent)
@@ -2159,11 +2211,7 @@ void StopEmote(int ent)
     if (dancer<0) return;
     ApplyCooldown(ent);
     if (0<ent<=MaxClients) g_fLastDance[ent] = GetGameTime();
-    if (g_Dancers[dancer].ent!=ent)
-    {
-        g_iDancers[ent] = -1;
-        return;
-    }
+    if (g_Dancers[dancer].ent!=ent) return;
 
     int modelIndex = g_Dancers[dancer].modelIndex;
     int EmoteClass = GetEmoteClass(ent);
@@ -2171,6 +2219,7 @@ void StopEmote(int ent)
     bool valid_client = EmoteClass==EMOTECLASS_PLAYER;
 
     int iEmoteEnt = EntRefToEntIndex(g_Dancers[dancer].emoteRef);
+    if (0<iEmoteEnt<=MAXENTITIES) g_iDancers[iEmoteEnt] = -1;
     int parent =    valid_ent ? GetEntPropEnt(ent, Prop_Send, "moveparent") : -1;
 
     int seq;
@@ -2185,18 +2234,27 @@ void StopEmote(int ent)
     // Clear parent, unless the parent is not what we expected (maybe from another plugin?)
     if ( valid_client && (parent<=0 || parent==iEmoteEnt) )
     {
-        if (parent>0) AcceptEntityInput(ent, "ClearParent");
-        if (g_cvTeleportBack.BoolValue) TeleportEntity(ent, g_fLastPosition[ent], g_fLastAngles[ent], NULL_VECTOR);
+        float pos[3];
+        pos = g_fLastPosition[ent];
+        if (parent>0) TeleportEntity(ent, {0.0,0.0,0.0}, NULL_VECTOR, NULL_VECTOR); // remove any offset added by an elevator
+        if (parent<=0 || g_Dancers[dancer].groundRef!=INVALID_ENT_REFERENCE) GetClientAbsOrigin(ent, pos);
+        if (parent>0)
+        {
+            bool still = !VelocityTooBig(ent);
+            AcceptEntityInput(ent, "ClearParent");
+            if (still) TeleportEntity(ent, NULL_VECTOR, NULL_VECTOR, {0.0,0.0,0.0}); // cancel any speed from ground entity
+        }
+        if (g_cvTeleportBack.BoolValue)
+        {
+            TeleportEntity(ent, pos, g_fLastAngles[ent], NULL_VECTOR);
+        }
+        else if (g_Dancers[dancer].groundRef!=INVALID_ENT_REFERENCE)
+        {
+            TeleportEntity(ent, pos, NULL_VECTOR, NULL_VECTOR);
+        }
         int effects = GetEntProp(ent, Prop_Send, "m_fEffects");
-        effects &= ~(EF_BONEMERGE|EF_BONEMERGE_FASTCULL|EF_PARENT_ANIMATES); // Remove bonemerge flags, hopefully that fixes the shadow issue
+        effects &= ~(EF_BONEMERGE|EF_BONEMERGE_FASTCULL|EF_PARENT_ANIMATES);
         SetEntProp(ent, Prop_Send, "m_fEffects", effects);
-    }
-
-    if (iEmoteEnt>0 && IsValidEntity(iEmoteEnt))
-    {
-        UnhookSingleEntityOutput(iEmoteEnt, "OnAnimationDone", EndAnimation);
-        UnhookSingleEntityOutput(iEmoteEnt, "OnAnimationDone", StartLoopAnimation);
-        CleanRemoveEntity(iEmoteEnt);
     }
 
     if (valid_ent)
@@ -2218,6 +2276,14 @@ void StopEmote(int ent)
 
     RemoveSkin(ent);
     g_iDancers[ent] = -1;
+
+    if (iEmoteEnt>0 && IsValidEntity(iEmoteEnt))
+    {
+        AcceptEntityInput(iEmoteEnt, "ClearParent");
+        UnhookSingleEntityOutput(iEmoteEnt, "OnAnimationDone", EndAnimation);
+        UnhookSingleEntityOutput(iEmoteEnt, "OnAnimationDone", StartLoopAnimation);
+        CleanRemoveEntity(iEmoteEnt);
+    }
 
     switch (EmoteClass)
     {
@@ -2256,35 +2322,35 @@ void TerminateEmote(int ent)
     ResetCooldown(ent);
     if (g_iDancers[ent]<0) return;
     if (0<ent<=MaxClients) g_fLastDance[ent] = GetGameTime();
-    if (g_Dancers[g_iDancers[ent]].ent!=ent)
-    {
-        g_iDancers[ent] = -1;
-        return;
-    }
+    if (g_Dancers[g_iDancers[ent]].ent!=ent) return;
 
     int EmoteClass = GetEmoteClass(ent);
     bool valid_ent = EmoteClass!=EMOTECLASS_INVALID;
     bool valid_client = EmoteClass==EMOTECLASS_PLAYER;
 
     int iEmoteEnt = EntRefToEntIndex(g_Dancers[g_iDancers[ent]].emoteRef);
+    if (0<iEmoteEnt<=MAXENTITIES) g_iDancers[iEmoteEnt] = -1;
     int parent =    valid_ent ? GetEntPropEnt(ent, Prop_Send, "moveparent") : -1;
 
     // Clear parent, unless the parent is not what we expected (maybe from another plugin?)
     if ( valid_client && (parent<=0 || parent==iEmoteEnt) )
     {
+        float pos[3];
+        pos = g_fLastPosition[ent];
+        if (parent>0) TeleportEntity(ent, {0.0,0.0,0.0}, NULL_VECTOR, NULL_VECTOR); // remove any offset added by an elevator
+        if (parent<=0 || g_Dancers[g_iDancers[ent]].groundRef!=INVALID_ENT_REFERENCE) GetClientAbsOrigin(ent, pos);
         if (parent>0) AcceptEntityInput(ent, "ClearParent");
         if (g_cvTeleportBack.BoolValue)
-            TeleportEntity(ent, g_fLastPosition[ent], g_fLastAngles[ent], NULL_VECTOR);
+        {
+            TeleportEntity(ent, pos, g_fLastAngles[ent], NULL_VECTOR);
+        }
+        else if (g_Dancers[g_iDancers[ent]].groundRef!=INVALID_ENT_REFERENCE)
+        {
+            TeleportEntity(ent, pos, NULL_VECTOR, NULL_VECTOR);
+        }
         int effects = GetEntProp(ent, Prop_Send, "m_fEffects");
         effects &= ~(EF_BONEMERGE|EF_BONEMERGE_FASTCULL|EF_PARENT_ANIMATES); // Remove bonemerge flags, hopefully that fixes the shadow issue
         SetEntProp(ent, Prop_Send, "m_fEffects", effects);
-    }
-
-    if (iEmoteEnt>0 && IsValidEntity(iEmoteEnt))
-    {
-        UnhookSingleEntityOutput(iEmoteEnt, "OnAnimationDone", EndAnimation);
-        UnhookSingleEntityOutput(iEmoteEnt, "OnAnimationDone", StartLoopAnimation);
-        CleanRemoveEntity(iEmoteEnt);
     }
     
     if (valid_ent)
@@ -2296,6 +2362,14 @@ void TerminateEmote(int ent)
     
     RemoveSkin(ent);
     g_iDancers[ent] = -1;
+
+    if (iEmoteEnt>0 && IsValidEntity(iEmoteEnt))
+    {
+        AcceptEntityInput(iEmoteEnt, "ClearParent");
+        UnhookSingleEntityOutput(iEmoteEnt, "OnAnimationDone", EndAnimation);
+        UnhookSingleEntityOutput(iEmoteEnt, "OnAnimationDone", StartLoopAnimation);
+        CleanRemoveEntity(iEmoteEnt);
+    }
 
     if (valid_client) ReleaseTransmitHooks();
 }
@@ -2682,32 +2756,29 @@ Action SetTransmit(int entity, int client)
 public Action OnPlayerRunCmd(int client, int &buttons, int &impulse)
 {
     if (!IsEntityDancing(client)) return Plugin_Continue;
-    if (GetEntPropEnt(client, Prop_Send, "moveparent")<=0)
+    if (GetEntPropEnt(client, Prop_Send, "moveparent")!=EntRefToEntIndex(g_Dancers[g_iDancers[client]].emoteRef))
     {
-        StopEmote(client); // No parent, emote entity probably got destroyed or another plugin is interfering.
+        StopEmote(client); // Bad client parent, emote entity probably got destroyed or another plugin is interfering.
         return Plugin_Continue;
     }
-    if (g_cvTeleportFix.BoolValue)
+    float pos[3];
+    GetEntPropVector(client, Prop_Send, "m_vecOrigin", pos); // should always be {0.0,0.0,0.0} while parented to EmoteEnt
+    float dist_sq = GetVectorLength(pos,true);
+    if (g_cvTeleportFix.BoolValue && dist_sq>=50000.0)
     {
-        // Check if client was teleported relative to its parent
-        float pos[3];
-        GetEntPropVector(client, Prop_Send, "m_vecOrigin", pos); // should always be {0.0,0.0,0.0} while parented to EmoteEnt
-        float dist_sq = GetVectorLength(pos,true);
-        if (dist_sq>=100000.0)
+        if (TR_PointOutsideWorld(pos))
         {
-            float ang[3],vel[3];
-            GetEntPropVector(client, Prop_Send, "m_angRotation", ang);
-            GetEntPropVector(client, Prop_Data, "m_vecVelocity", vel);
             StopEmote(client);
-            TeleportEntity(client,pos,ang,vel);
             return Plugin_Continue;
         }
-    }
-    if (!EmoteValidGround(client))
-    {
-        StopEmote(client); // Client is not on ground
+        float ang[3],vel[3];
+        GetEntPropVector(client, Prop_Send, "m_angRotation", ang);
+        GetEntPropVector(client, Prop_Data, "m_vecVelocity", vel);
+        StopEmote(client);
+        TeleportEntity(client,pos,ang,vel);
         return Plugin_Continue;
     }
+    //if (dist_sq>=1.0) TeleportEntity(client, {0.0,0.0,0.0}, NULL_VECTOR, NULL_VECTOR); // this breaks the elevator on c8m4
     if (g_Dancers[g_iDancers[client]].modelIndex!=GetEntProp(client, Prop_Send, "m_nModelIndex"))
     {
         StopEmote(client); // Player model changed
@@ -2721,14 +2792,26 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse)
         int weapon = GetEntPropEnt(client, Prop_Send, "m_hActiveWeapon");
         if (weapon>0 && IsValidEntity(weapon)) // Prevent bullets going nowhere but ammo being used. Achieved with Sourse
         {
-            SetEntPropFloat(weapon, Prop_Send, "m_flNextPrimaryAttack", GetGameTime() + 0.1);
-            SetEntPropFloat(weapon, Prop_Send, "m_flNextSecondaryAttack", GetGameTime() + 0.1);
+            float next = GetGameTime() + 0.1;
+            if (GetEntPropFloat(weapon, Prop_Send, "m_flNextPrimaryAttack")<next)   SetEntPropFloat(weapon, Prop_Send, "m_flNextPrimaryAttack", next);
+            if (GetEntPropFloat(weapon, Prop_Send, "m_flNextSecondaryAttack")<next) SetEntPropFloat(weapon, Prop_Send, "m_flNextSecondaryAttack", next);
         }
         return Plugin_Continue;
     }
     if (VelocityTooBig(client))
     {
         StopEmote(client);
+        return Plugin_Continue;
+    }
+    if (!IsDancerGrounded(client))
+    {
+        StopEmote(client);
+        return Plugin_Continue;
+    }
+    if (IsDancerStuck(client))
+    {
+        StopEmote(client);
+        TeleportEntity(client, g_fLastPosition[client], NULL_VECTOR, {0.0,0.0,0.0}); // last free position
         return Plugin_Continue;
     }
     if (InsidePointPush(client))
@@ -2880,6 +2963,7 @@ void RemoveSkin(int ent)
     int skin = EntRefToEntIndex(g_Dancers[d].skinRef);
     if (skin>0 && IsValidEntity(skin))
     {
+        if (skin<=MAXENTITIES) g_iDancers[skin] = -1;
         AcceptEntityInput(skin, "ClearParent");
         TeleportEntity(skin,vOOB,NULL_VECTOR,{0.0,0.0,0.0});
         CleanRemoveEntity(skin);
@@ -3112,12 +3196,7 @@ stock bool IsEntityDancing(const int ent)
     if (ent<=0 || ent>MAXENTITIES) return false;
     int d = g_iDancers[ent];
     if (d<0) return false;
-    if (g_Dancers[d].ent!=ent)
-    {
-        StopEmote(ent);
-        g_iDancers[ent] = -1;
-        return false;
-    }
+    if (g_Dancers[d].ent!=ent) return false;
     if (EntRefToEntIndex(g_Dancers[d].emoteRef)<=0)
     {
         StopEmote(ent);
@@ -3127,7 +3206,7 @@ stock bool IsEntityDancing(const int ent)
     return true;
 }
 
-// Check if entity can dance
+// Check if entity can dance, or is an elevator
 stock int GetEmoteClass(const int ent)
 {
     if (0<ent<=MaxClients)
@@ -3139,26 +3218,117 @@ stock int GetEmoteClass(const int ent)
         return EMOTECLASS_INVALID;
     #define MAX_CLASSNAME 16
     char class[MAX_CLASSNAME];
-    if (!GetEntityClassname(ent,class,MAX_CLASSNAME)) return EMOTECLASS_INVALID;
+    if (!GetEntityClassname(ent,class,MAX_CLASSNAME))       return EMOTECLASS_INVALID;
     switch (class[0])
     {
         case 'w':
         {
-            if (strcmp(class,"witch",false)==0) return EMOTECLASS_WITCH;
+            if (strcmp(class,"witch",false)==0)             return EMOTECLASS_WITCH;
         }
         case 'i':
         {
-            if (strcmp(class,"infected",false)==0) return EMOTECLASS_INFECTED;
+            if (strcmp(class,"infected",false)==0)          return EMOTECLASS_INFECTED;
+        }
+        case 'f':
+        {
+            if (strcmp(class,"func_elevator",false)==0)     return EMOTECLASS_ELEVATOR;
+            if (strcmp(class,"func_movelinear",false)==0)   return EMOTECLASS_ELEVATOR;
+            if (strcmp(class,"func_tracktrain",false)==0)   return EMOTECLASS_ELEVATOR;
+            if (strcmp(class,"func_door",false)==0)         return EMOTECLASS_ELEVATOR;
         }
     }
     return EMOTECLASS_INVALID;
 }
 
-// Check if entity is on valid ground for emoting.
-stock bool EmoteValidGround(int ent)
+// Check what client is standing on. Return entity index of root parent in hierarchy if ground is OK for emoting.
+stock int GetPlayerGroundEnt(int client)
 {
-    return GetEntityFlags(ent)&FL_ONGROUND;
-    //return GetEntPropEnt(ent,Prop_Send,"m_hGroundEntity")==0;
+    int ground = GetEntPropEnt(client, Prop_Send, "m_hGroundEntity");
+    if (ground<0)
+    {
+        float start[3], end[3];
+        GetClientAbsOrigin(client, start);
+        end = start;
+        end[2] -= 5.0;
+        TR_TraceHullFilter(start,end,{-16.0,-16.0,0.0},{16.0,16.0,1.0},MASK_PLAYERSOLID,TraceFilter_PlayerGround);
+        if (TR_DidHit()) ground = TR_GetEntityIndex();
+    }
+    if (ground<=0) return ground;
+    while (ground>0) // Use parent at top of hierarchy
+    {
+        int parent = GetEntPropEnt(ground, Prop_Send, "moveparent");
+        if (parent<=0) break;
+        ground = parent;
+    }
+    if (GetEmoteClass(ground)>EMOTECLASS_INVALID) return -1; // entities that can dance are not valid ground
+    return ground;
+}
+
+public bool TraceFilter_PlayerGround(int entity, int contentsMask)
+{
+    if (entity==0) return true;
+    return GetEmoteClass(entity)<=EMOTECLASS_INVALID; // entities that can dance are not valid ground
+}
+
+// Is the player still standing on the same, unmoved ground as when the dance started?
+bool IsDancerGrounded(int client)
+{
+    int d = g_iDancers[client];
+
+    int start; // ground entity when player started to emote
+    if (g_Dancers[d].groundRef!=INVALID_ENT_REFERENCE)
+    {
+        start = EntRefToEntIndex(g_Dancers[d].groundRef);
+        if (start<=0) return false; // original ground entity was killed
+    }
+
+    // Emote must be attached to the EMOTECLASS_ELEVATOR it started on, or to nothing otherwise.
+    bool mover = GetEmoteClass(start)==EMOTECLASS_ELEVATOR;
+    int parent = GetEntPropEnt(g_Dancers[d].emoteRef, Prop_Send, "moveparent");
+    if (parent!=(mover ? start : -1)) return false;
+
+    // No ground, or something else is under the player.
+    // Some elevators can report no ground (-1), allow that.
+    int ground = GetPlayerGroundEnt(client);
+    if (ground!=start)
+    {
+        if (!mover || ground>=0) return false;
+    }
+
+    // Non-elevator ground can't carry the player (these can be used to warp through the map)
+    if (ground>0 && !mover)
+    {
+        float pos[3];
+        GetEntPropVector(ground, Prop_Data, "m_vecAbsOrigin", pos);
+        if (GetVectorDistance(pos,g_fGroundPos[client],true)>=1.0) return false;
+    }
+
+    return true;
+}
+
+// Is EMOTECLASS_ELEVATOR carrying the player into a solid?
+bool IsDancerStuck(int client)
+{
+    int ground = EntRefToEntIndex(g_Dancers[g_iDancers[client]].groundRef);
+    if (GetEmoteClass(ground)!=EMOTECLASS_ELEVATOR) return false;
+
+    float pos[3], mins[3], maxs[3];
+    GetClientAbsOrigin(client, pos);
+    if (GetVectorDistance(pos,g_fLastPosition[client],true)<0.01) return false; // did not move since last check
+
+    GetClientMins(client, mins);
+    GetClientMaxs(client, maxs);
+    mins[2] += 18.0; // ignore the floor and anything low enough to step onto
+    TR_TraceHullFilter(pos, pos, mins, maxs, MASK_PLAYERSOLID, TraceFilter_Stuck, ground);
+    if (TR_DidHit()) return true;
+
+    g_fLastPosition[client] = pos; // remember the last free position
+    return false;
+}
+
+public bool TraceFilter_Stuck(int entity, int contentsMask, int ground)
+{
+    return entity==0 || (entity!=ground && GetEmoteClass(entity)==EMOTECLASS_ELEVATOR);
 }
 
 void AddTranslatedMenuItem(Menu menu, const char[] opt, const char[] phrase, int client)
