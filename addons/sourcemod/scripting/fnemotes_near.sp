@@ -96,6 +96,7 @@ ConVar  g_cvHidePlayers, // Players only
         g_cvFastCull, // BONEMERGE_FASTCULL
         g_cvSafety, // Guard entity limit
         g_cvTeleportFix, // Players only
+        g_cvDamageStop, // Players only
         g_cvLoud;  // Sets SNDCHAN for emote sounds
 
 Handle  g_EmoteForward,
@@ -272,6 +273,9 @@ public void OnPluginStart()
     g_cvTeleportFix =   CreateConVar("sm_emotes_teleportfix",      "1",    "(Players) Stop emote if player teleports.", FCVAR_NOTIFY);
     g_cvSafety =        CreateConVar("sm_emotes_crashguard",       "1",    "Prevents entities from being created close to MaxEntities.", FCVAR_NOTIFY);
 
+    g_cvDamageStop = CreateConVar("sm_emotes_damagestop", "2",
+    "(Players) Which damage stops a player's emote.\n0 = None.\n1 = Enemy team only, including common infected and witches.\n2 = Any damage, including friendly fire.",
+    FCVAR_NOTIFY, true, 0.0, true, 2.0);
 
     g_cvProbabilityWitch = CreateConVar("sm_emotes_pwitch", "0.00",
     "Probability for Witches to do a random dance on spawn. 0 to disable.",
@@ -2066,7 +2070,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
 
 Action DancerTraceAttack(int victim, int &attacker, int &inflictor, float &damage, int &damagetype, int &ammotype, int hitbox, int hitgroup)
 {
-    if (damage<=0.0) return Plugin_Continue;
+    if (damage<=0.0 || !DamageStopsEmote(victim,attacker)) return Plugin_Continue;
     SDKUnhook(victim,SDKHook_TraceAttack,DancerTraceAttack);
     if (IsEntityDancing(victim)) StopEmote(victim);
     return Plugin_Continue;
@@ -2080,16 +2084,30 @@ Action DancerTakeDamage(int victim, int &attacker, int &inflictor, float &damage
         int ground = EntRefToEntIndex(g_Dancers[g_iDancers[victim]].groundRef);
         if (GetEmoteClass(ground)==EMOTECLASS_ELEVATOR)
         {
-            // Ignore crush damage from elevator, allow damage from player,witch,infected,etc.
+            // Stop crush damage from elevator, allow damage from player,witch,infected,etc.
             if (damagetype&DMG_CRUSH && GetEmoteClass(attacker)<=EMOTECLASS_INVALID) return Plugin_Handled;
             // char class[64] = "none";
             // if (inflictor>=0 && IsValidEntity(inflictor)) GetEntityClassname(inflictor, class, sizeof(class));
             // LogMessage("DancerTakeDamage: ground %d inflictor %d (%s) attacker %d damage %f type %d", ground, inflictor, class, attacker, damage, damagetype);
         }
+        if (!DamageStopsEmote(victim,attacker)) return Plugin_Continue;
+        SDKUnhook(victim,SDKHook_OnTakeDamage,DancerTakeDamage);
+        StopEmote(victim);
+        return Plugin_Continue;
     }
     SDKUnhook(victim,SDKHook_OnTakeDamage,DancerTakeDamage);
-    if (IsEntityDancing(victim)) StopEmote(victim);
     return Plugin_Continue;
+}
+
+// Does damage from attacker stop the emote of victim? Common infected and witches always stop.
+bool DamageStopsEmote(int victim, int attacker)
+{
+    if (victim>MaxClients || g_cvDamageStop.IntValue==2) return true;
+    if (g_cvDamageStop.IntValue==0) return false;
+    int EmoteClass = GetEmoteClass(attacker);
+    if (EmoteClass==EMOTECLASS_INVALID) return false; // World damage has no team
+    bool infected = EmoteClass!=EMOTECLASS_PLAYER || view_as<L4DTeam>(GetClientTeam(attacker))==L4DTeam_Infected;
+    return infected != (view_as<L4DTeam>(GetClientTeam(victim))==L4DTeam_Infected);
 }
 
 // Transmit skin only to its owner
