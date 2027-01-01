@@ -38,8 +38,14 @@ Emote ID `0` or `stop` stops the current dance/emote.
 
 ## Changelog
 
-V3.1.0 (25/12/2026)
+V3.2.0 (01/01/2027)
+- Players can dance on elevators. Emote entity is parented to it.
+- v4 emote model. Fixed ground offset of some model/emote combinations resulting in dancers feet going below ground.
+- New cvar `sm_emotes_velocity` added to fix velocity cancellation exploit. If player velocity is higher than the cvar allows, they are not allowed to emote.
+- Added more translations replacing "You cannot use emotes right now" to help understand why you cannot emote.
+- Optimized crashguard. It will no longer give up early if there are enough free edict slots.
 
+V3.1.0 (25/12/2026)
 - New cvar `sm_emotes_damagestop`: which damage stops a player's emote (`0` none, `1` enemy only, `2` any).
 - Fixed emotes staying disabled in the second half of versus after survivors reached the saferoom.
 - The reason an emote is refused now also shows in chat when picking it from the menu.

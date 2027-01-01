@@ -1,74 +1,166 @@
 "Phrases"
 {
+	"CANNOT_CARRYABLE"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}To emote you need to drop carryable items."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Emote kullanmak için taşınabilir eşyaları bırakmalısın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Para usar emotes debes soltar los objetos que llevas."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Para usar emotes, você precisa soltar os itens carregáveis."
+	}
+	"CANNOT_FROZEN"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You are frozen. Try again later."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Donmuş durumdasın. Daha sonra tekrar dene."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Estás congelado. Inténtalo de nuevo más tarde."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você está congelado. Tente novamente mais tarde."
+	}
+	"CANNOT_DENIED"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}Denied. Try again later."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Reddedildi. Daha sonra tekrar dene."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Denegado. Inténtalo de nuevo más tarde."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Negado. Tente novamente mais tarde."
+	}
+	"CANNOT_ENTITY_ERROR"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}Entity error. Try again later."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Varlık hatası. Daha sonra tekrar dene."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Error de entidad. Inténtalo de nuevo más tarde."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Erro de entidade. Tente novamente mais tarde."
+	}
+	"CANNOT_DANCER_LIMIT"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}No more dancers are allowed. Try again later."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Daha fazla dansçıya izin verilmiyor. Daha sonra tekrar dene."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No se permiten más bailarines. Inténtalo de nuevo más tarde."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Não são permitidos mais dançarinos. Tente novamente mais tarde."
+	}
+	"CANNOT_DOMINATED"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You cannot emote while being dominated."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Özel enfektelerin kontrolü altındayken emote kullanamazsın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No puedes usar emotes mientras estás siendo dominado."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você não pode usar emotes enquanto estiver sendo dominado."
+	}
+	"CANNOT_ROCK"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You cannot emote while throwing a rock."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Kaya fırlatırken emote kullanamazsın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No puedes usar emotes mientras lanzas una roca."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você não pode usar emotes enquanto arremessa uma pedra."
+	}
+	"CANNOT_ATTACHED"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You are attached to something. Try again later."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Bir şeye bağlı durumdasın. Daha sonra tekrar dene."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Estás sujeto a algo. Inténtalo de nuevo más tarde."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você está preso a algo. Tente novamente mais tarde."
+	}
+	"CANNOT_STAGGER"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You cannot emote while stunned."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Sersemlemiş durumdayken emote kullanamazsın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No puedes usar emotes mientras estás aturdido."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você não pode usar emotes enquanto estiver atordoado."
+	}
+	"CANNOT_BUTTONS"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}To emote, stop pressing your mouse and keyboard."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Emote kullanmak için fare ve klavye tuşlarına basmayı bırak."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Para usar emotes, deja de presionar el ratón y el teclado."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Para usar emotes, pare de pressionar o mouse e o teclado."
+	}
+	"CANNOT_ROUND_END"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}Round has ended, preventing item loss."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Eşya kaybını önlemek için raund sonunda emote kullanılamaz."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}La ronda ha terminado, evitando pérdida de objetos."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}A rodada terminou, evitando perda de itens."
+	}
+	"CANNOT_INCAPPED"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You cannot emote while incapped."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Yere düşmüş durumdayken emote kullanamazsın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No puedes usar emotes mientras estás incapacitado."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você não pode usar emotes enquanto estiver incapacitado."
+	}
 	"SCOPE_DETECTED"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}You cannot use emotes while scoping"
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}No puedes usar esto mientras usas la mirilla del arma!"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}Você não pode usar emotes enquanto mira"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You cannot use emotes while scoping."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Dürbün açmış durumdayken emote kullanamazsın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No puedes usar esto mientras usas la mirilla del arma!"
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você não pode usar emotes enquanto mira."
 	}
 	"NO_DANCES_ACCESS_FLAG"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}You do not have access to use dances"
-		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Dances kullanmaya erişiminiz yok!!"
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}No tienes acceso a usar dances!!"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}Você não tem acesso às danças"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You do not have access to use dances."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Dances kullanmaya erişiminiz yok!!"
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No tienes acceso a usar dances!!"
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você não tem acesso às danças."
 	}
 	"NO_EMOTES_ACCESS_FLAG"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}You do not have access to use emotes"
-		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Emotes kullanmaya erişiminiz yok!!"
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}No tienes acceso a usar emotes!!"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}Você não tem acesso aos emotes"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You do not have access to use emotes."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Emotes kullanmaya erişiminiz yok!!"
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No tienes acceso a usar emotes!!"
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você não tem acesso aos emotes."
 	}
 	"MUST_BE_ALIVE"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}You must be alive to use emotes"
-		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Bunu kullanmak için hayatta olmalısın!"	
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}Debes estar vivo para usar eso!"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}Você precisa estar vivo para usar emotes"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You must be alive to use emotes."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Bunu kullanmak için hayatta olmalısın!"
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Debes estar vivo para usar eso!"
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você precisa estar vivo para usar emotes."
 	}
 	"STAY_ON_GROUND"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}You must be on the ground to use emotes"
-		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Bunu kullanmak için haraket etmemelisin!"		
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}Debes estar en el suelo para usar eso!"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}Você precisa estar no chão para usar emotes"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You must be on the ground to use emotes."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Bunu kullanmak için yerde olmalısın!"
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Debes estar en el suelo para usar eso!"
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você precisa estar no chão para usar emotes."
+	}
+	"MUST_STAND_STILL"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You must stand still to use emotes."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Emote kullanmak için sabit durmalısın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Debes quedarte quieto para usar emotes."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você precisa ficar parado para usar emotes."
 	}
 	"COOLDOWN_EMOTES"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}Is on cooldown"
-		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Biraz bekle!"		
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}Está enfriándose!"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}Aguarde um pouco para usar outro emote"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}Is on cooldown."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Bekleme süresinde, biraz bekle!"
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Está en enfriamiento!"
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Aguarde um pouco para usar outro emote."
 	}
 	"AMIN_1_INVALID"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}Argument 1 is invalid!!!"
-		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Bağımsız değişken 1 geçersiz!!!"		
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}El Argumento 1 es inválido"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}O argumento 1 é inválido!"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}Argument 1 is invalid!!!"
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Bağımsız değişken 1 geçersiz!!!"
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}El Argumento 1 es inválido."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}O argumento 1 é inválido!"
 	}
 	"CANNOT_USE_NOW"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}You cannot use emotes right now"
-		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Şu anda kullanamazsın!"		
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}No puedes usar eso ahora mismo!"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}Você não pode usar emotes agora"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}You cannot use emotes right now."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Şu anda kullanamazsın!"
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}No puedes usar eso ahora mismo!"
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Você não pode usar emotes agora."
 	}
 	"CLASS_CANNOT_EMOTE"
 	{
-		"en"			"{darkred}[{blue}Emotes{darkred}] {default}This infected class cannot use emotes"
-		"tr"			"{darkred}[{blue}Emotes{darkred}] {default}Bu enfekte sınıfı emote kullanamaz!"
-		"es"			"{darkred}[{blue}Emotes{darkred}] {default}Esta clase de infectado no puede usar emotes!"
-		"pt"			"{darkred}[{blue}Emotes{darkred}] {default}Esta classe de infectado não pode usar emotes"
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}This infected class cannot use emotes."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Bu enfekte sınıfı emote kullanamaz!"
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Esta clase de infectado no puede usar emotes!"
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}Esta classe de infectado não pode usar emotes."
 	}
-    "INVALID_EMOTE_ID"
-    {
-        "en"    "{darkred}[{blue}Emotes{darkred}] {default}Invalid Emote ID, Should be between (%d-%d). Type sm_emoteids for more info."
-        "tr"    "{darkred}[{blue}Emotes{darkred}] {default}Geçersiz Emote ID, (%d-%d) arasında olmalıdır. Daha fazla bilgi için sm_emoteids yazın."
-        "es"    "{darkred}[{blue}Emotes{darkred}] {default}Emote ID inválida, Debe estar entre (%d-%d). Escribe sm_emoteids para más información."
-        "pt"    "{darkred}[{blue}Emotes{darkred}] {default}ID de emote inválido, deve estar entre (%d-%d). Digite sm_emoteids para mais informações."
-    }
+	"INVALID_EMOTE_ID"
+	{
+		"en"		"{darkred}[{blue}Emotes{darkred}] {default}Invalid Emote ID, Should be between (%d-%d). Type sm_emoteids for more info."
+		"tr"		"{darkred}[{blue}Emotes{darkred}] {default}Geçersiz Emote ID, (%d-%d) arasında olmalıdır. Daha fazla bilgi için sm_emoteids yazın."
+		"es"		"{darkred}[{blue}Emotes{darkred}] {default}Emote ID inválida, Debe estar entre (%d-%d). Escribe sm_emoteids para más información."
+		"pt"		"{darkred}[{blue}Emotes{darkred}] {default}ID de emote inválido, deve estar entre (%d-%d). Digite sm_emoteids para mais informações."
+	}
 	"RANDOM_EMOTE"
 	{
 		"en"			"Random Emote"
