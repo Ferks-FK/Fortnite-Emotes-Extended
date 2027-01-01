@@ -97,6 +97,7 @@ ConVar  g_cvHidePlayers, // Players only
         g_cvSafety, // Guard entity limit
         g_cvTeleportFix, // Players only
         g_cvDamageStop, // Players only
+        g_cvVelocity,   // Players only
         g_cvLoud;  // Sets SNDCHAN for emote sounds
 
 Handle  g_EmoteForward,
@@ -275,6 +276,10 @@ public void OnPluginStart()
     g_cvTeleportFix =   CreateConVar("sm_emotes_teleportfix",      "1",    "(Players) Stop emote if player teleports.", FCVAR_NOTIFY);
     g_cvSafety =        CreateConVar("sm_emotes_crashguard",       "1",    "Prevents entities from being created close to MaxEntities.", FCVAR_NOTIFY);
 
+    g_cvVelocity = CreateConVar("sm_emotes_velocity", "250.0",
+    "(Players) When a player emotes, their velocity is zeroed out. This cvar sets the maximum velocity for which emotes are allowed. 0 for no limit.",
+    FCVAR_NOTIFY, true, 0.0, true, 1000000.0);
+    
     g_cvDamageStop = CreateConVar("sm_emotes_damagestop", "2",
     "(Players) Which damage stops a player's emote.\n0 = None.\n1 = Enemy team only, including common infected and witches.\n2 = Any damage, including friendly fire.",
     FCVAR_NOTIFY, true, 0.0, true, 2.0);
@@ -982,7 +987,6 @@ Action Command_List_Emotes(int client, int args)
 // Count number of active dancing entities
 Action Command_Active_Emotes(int client, int args)
 {
-    ReplyToCommand(client, "g_bMapStarted %d g_bDataFail %d g_bModelFail %d", g_bMapStarted, g_bDataFail, g_bModelFail);
     int total, player, infected, witch;
     for (int i=0;i<MAXDANCERS;i++)
     {
@@ -1323,10 +1327,13 @@ stock void ResetCooldown(int ent)
 }
 
 // Is cooldown active?
-stock bool IsCooldown(int ent)
+stock float CooldownRemaining(int ent)
 {
-    if (g_cvCooldown.FloatValue<=0.0) return false;
-    return -g_cvCooldown.FloatValue<=(GetGameTime()-g_fCooldown[ent])<0.0;
+    float max = g_cvCooldown.FloatValue;
+    if (max<=0.0) return 0.0;
+    float remain = g_fCooldown[ent] - GetGameTime();
+    if (remain>max) return max;
+    return remain;
 }
 
 // Activate gametime cooldown
@@ -1633,6 +1640,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     if (!g_bMapStarted || g_bDataFail || g_bModelFail || amount<0 || amount>=numTotal)
     {
         StopEmote(ent);
+        if (ent==client && IsValidClient(client)) CPrintToChat(ent, "%t", "CANNOT_USE_NOW");
         return Plugin_Handled;
     }
     
@@ -1648,10 +1656,14 @@ Action CreateEmote(int ent, int amount, int client = 0)
     bool IsAdmin = client==0 || ( IsValidClient(client) && CheckCommandAccess(client,"is_a_sm_admin",ADMFLAG_GENERIC,true) );
 
     bool IgnoreCooldown = IsDancing && IsAdmin; // Ignore cooldown if entity is already dancing and admin/server forced another dance
-    if (!IgnoreCooldown && IsCooldown(ent))
+    if (!IgnoreCooldown)
     {
-        if (IsClient && ent==client) CPrintToChat(ent, "%t", "COOLDOWN_EMOTES");
-        return Plugin_Handled;
+        float remaining = CooldownRemaining(ent);
+        if (remaining>0.0)
+        {
+            if (IsClient && ent==client) CPrintToChat(ent, "%t (%.2f s)", "COOLDOWN_EMOTES", remaining);
+            return Plugin_Handled;
+        }
     }
 
     L4DTeam team = IsClient ? view_as<L4DTeam>(GetClientTeam(ent)) : L4DTeam_Infected;
@@ -1662,7 +1674,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
     {
         if (g_iFrameNoDancers!=0 && GetGameTickCount()==g_iFrameNoDancers)
         {
-            if (IsClient && ent==client) CPrintToChat(ent, "%t 1", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_DANCER_LIMIT");
             return Plugin_Handled;
         }
         switch (EmoteClass)
@@ -1674,30 +1686,64 @@ Action CreateEmote(int ent, int amount, int client = 0)
                     if (IsClient && ent==client) CPrintToChat(ent, "%t", "MUST_BE_ALIVE");
                     return Plugin_Handled;
                 }
-                if (VelocityTooBig(ent))
+                if (g_bRoundEnd && team==L4DTeam_Survivor)
                 {
-                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "MUST_STAND_STILL");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_ROUND_END");
                     return Plugin_Handled;
                 }
-                ground = GetPlayerGroundEnt(ent);
-                if (ground<0 || GetEntityMoveType(ent)==MOVETYPE_LADDER)
+                if (bIsPlayerIncapped(client))
+                {
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_INCAPPED");
+                    return Plugin_Handled;
+                }
+                int buttons = GetClientButtons(client);
+                if (buttons && (buttons&~ALLOWEDBUTTONS)>0)
+                {
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_BUTTONS");
+                    return Plugin_Handled;
+                }
+                if (GetEntPropEnt(ent, Prop_Send, "moveparent")>0)
+                {
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_ATTACHED");
+                    return Plugin_Handled;
+                }
+                if (GetEntityMoveType(ent)==MOVETYPE_LADDER)
                 {
                     if (IsClient && ent==client) CPrintToChat(ent, "%t", "STAY_ON_GROUND");
                     return Plugin_Handled;
                 }
-                if (!IsDancing && GetEntPropEnt(ent, Prop_Send, "moveparent")>0)
+                if (!g_bRoundEnd)
                 {
-                    if (IsClient && ent==client) CPrintToChat(ent, "%t 2", "CANNOT_USE_NOW");
+                    float speedLim = g_cvVelocity.FloatValue;
+                    if (speedLim>0.0)
+                    {
+                        float speed = SquareRoot(ClientSpeedSq(ent));
+                        if (speed>speedLim)
+                        {
+                            if (IsClient && ent==client) CPrintToChat(ent, "%t (%.1f>%.1f)", "MUST_STAND_STILL", speed, speedLim);
+                            return Plugin_Handled;
+                        }
+                    }
+                }
+                if (g_bL4DD && L4D_IsPlayerStaggering(client))
+                {
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_STAGGER");
+                    return Plugin_Handled;
+                }
+                ground = GetPlayerGroundEnt(ent);
+                if (ground<0)
+                {
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "STAY_ON_GROUND");
                     return Plugin_Handled;
                 }
                 if (IsThrowingRock(ent))
                 {
-                    if (IsClient && ent==client) CPrintToChat(ent, "%t 3", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_ROCK");
                     return Plugin_Handled;
                 }
-                if (!CanPlayerDance(ent,team))
+                if (IsPlayerDominated(ent,team))
                 {
-                    if (IsClient && ent==client) CPrintToChat(ent, "%t 4", "CANNOT_USE_NOW");
+                    if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_DOMINATED");
                     return Plugin_Handled;
                 }
             }
@@ -1711,8 +1757,6 @@ Action CreateEmote(int ent, int amount, int client = 0)
             }
         }
     }
-
-    ApplyCooldown(ent);
 
     static EmoteData data; // This is cached and stale for performance. Do not modify data, only read from it.
     if (amount_cached!=amount)
@@ -1745,7 +1789,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (dancer<0)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CPrintToChat(ent, "%t 5", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_DANCER_LIMIT");
             return Plugin_Handled;
         }
     }
@@ -1773,7 +1817,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (GetSafeFreeEdicts(need_edicts)<need_edicts)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CPrintToChat(ent, "%t 6", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_ENTITY_ERROR");
             return Plugin_Handled;
         }
         if (IsClient) GetClientModel(ent, model, PLATFORM_MAX_PATH);
@@ -1798,7 +1842,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (res != Plugin_Continue)
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CPrintToChat(ent, "%t 7", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_DENIED");
             return Plugin_Handled;
         }
     }
@@ -1807,9 +1851,14 @@ Action CreateEmote(int ent, int amount, int client = 0)
     {
         
         StopEmote(ent);
-        if ( GetEntityMoveType(ent)==MOVETYPE_NONE || (IsClient && !DropCarryable(ent)) )
+        if (GetEntityMoveType(ent)==MOVETYPE_NONE)
         {
-            if (IsClient && ent==client) CPrintToChat(ent, "%t 8", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_FROZEN");
+            return Plugin_Handled;
+        }
+        if ( IsClient && !DropCarryable(ent) )
+        {
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_CARRYABLE");
             return Plugin_Handled;
         }
 
@@ -1817,7 +1866,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (EmoteEnt<=0 || !IsValidEntity(EmoteEnt))
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CPrintToChat(ent, "%t 9", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_ENTITY_ERROR");
             return Plugin_Handled;
         }
         DispatchKeyValue(EmoteEnt, "targetname",            "emote");
@@ -1954,7 +2003,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
         if (skin<=0 || !IsValidEntity(skin))
         {
             StopEmote(ent);
-            if (IsClient && ent==client) CPrintToChat(ent, "%t 10", "CANNOT_USE_NOW");
+            if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_ENTITY_ERROR");
             return Plugin_Handled;
         }
         if (skin<=MAXENTITIES) g_iDancers[skin] = dancer;
@@ -2123,33 +2172,27 @@ Action SetTransmitOwner(int skin, int viewer)
 // Check if entity can dance
 // ============================================================
 
-stock bool CanPlayerDance(const int client, L4DTeam team)
+stock bool IsPlayerDominated(const int client, L4DTeam team)
 {
-    if (g_bRoundEnd && team==L4DTeam_Survivor) return false; // prevent item loss
-    if (bIsPlayerIncapped(client)) return false;
-    int buttons = GetClientButtons(client);
-    if (buttons && (buttons&~ALLOWEDBUTTONS)>0) return false;
     if (team==L4DTeam_Survivor)
     {
-        if (GetEntPropEnt(client, Prop_Send, "m_pounceAttacker")>0) return false;
-        if (GetEntPropEnt(client, Prop_Send, "m_tongueOwner")>0) return false;
+        if (GetEntPropEnt(client, Prop_Send, "m_pounceAttacker")>0) return true;
+        if (GetEntPropEnt(client, Prop_Send, "m_tongueOwner")>0) return true;
         if (g_bL4D2)
         {
-            if (GetEntPropEnt(client, Prop_Send, "m_pummelAttacker")>0) return false;
-            if (GetEntPropEnt(client, Prop_Send, "m_carryAttacker")>0) return false;
-            if (GetEntPropEnt(client, Prop_Send, "m_jockeyAttacker")>0) return false;
+            if (GetEntPropEnt(client, Prop_Send, "m_pummelAttacker")>0) return true;
+            if (GetEntPropEnt(client, Prop_Send, "m_carryAttacker")>0) return true;
+            if (GetEntPropEnt(client, Prop_Send, "m_jockeyAttacker")>0) return true;
         }
     }
-    if (g_bL4DD && L4D_IsPlayerStaggering(client)) return false;
-    return true;
+    return false;
 }
 
-stock bool VelocityTooBig(int client)
+stock float ClientSpeedSq(int client)
 {
-    if (g_bRoundEnd) return false;
     float vel[3];
-    GetEntPropVector(client, Prop_Data, "m_vecVelocity", vel);
-    return GetVectorLength(vel,true)>1.0;
+    GetEntPropVector(client, Prop_Data , "m_vecVelocity", vel);
+    return GetVectorLength(vel,true);
 }
 
 stock bool CanInfectedDance(int ent)
@@ -2260,7 +2303,7 @@ void StopEmote(int ent)
         if (parent<=0 || g_Dancers[dancer].groundRef!=INVALID_ENT_REFERENCE) GetClientAbsOrigin(ent, pos);
         if (parent>0)
         {
-            bool still = !VelocityTooBig(ent);
+            bool still = ClientSpeedSq(ent)<1.0;
             AcceptEntityInput(ent, "ClearParent");
             if (still) TeleportEntity(ent, NULL_VECTOR, NULL_VECTOR, {0.0,0.0,0.0}); // cancel any speed from ground entity
         }
@@ -2781,24 +2824,19 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse)
         StopEmote(client); // Bad client parent, emote entity probably got destroyed or another plugin is interfering.
         return Plugin_Continue;
     }
-    float pos[3];
-    GetEntPropVector(client, Prop_Send, "m_vecOrigin", pos); // should always be {0.0,0.0,0.0} while parented to EmoteEnt
-    float dist_sq = GetVectorLength(pos,true);
-    if (g_cvTeleportFix.BoolValue && dist_sq>=50000.0)
+    if (g_cvTeleportFix.BoolValue) // check if admin used sm_bring etc. to teleport dancing player
     {
-        if (TR_PointOutsideWorld(pos))
+        float pos[3];
+        GetEntPropVector(client, Prop_Send, "m_vecOrigin", pos); // should always be {0.0,0.0,0.0} while parented to EmoteEnt. L4D1 elevators can shift this slightly.
+        if (GetVectorLength(pos,true)>=50000.0)
         {
+            float ang[3];
+            GetClientAbsAngles(client,ang);
             StopEmote(client);
+            TeleportEntity(client,TR_PointOutsideWorld(pos) ? NULL_VECTOR : pos,ang,{0.0,0.0,0.0});
             return Plugin_Continue;
         }
-        float ang[3],vel[3];
-        GetEntPropVector(client, Prop_Send, "m_angRotation", ang);
-        GetEntPropVector(client, Prop_Data, "m_vecVelocity", vel);
-        StopEmote(client);
-        TeleportEntity(client,pos,ang,vel);
-        return Plugin_Continue;
     }
-    //if (dist_sq>=1.0) TeleportEntity(client, {0.0,0.0,0.0}, NULL_VECTOR, NULL_VECTOR); // this breaks the elevator on c8m4
     if (g_Dancers[g_iDancers[client]].modelIndex!=GetEntProp(client, Prop_Send, "m_nModelIndex"))
     {
         StopEmote(client); // Player model changed
@@ -2818,7 +2856,7 @@ public Action OnPlayerRunCmd(int client, int &buttons, int &impulse)
         }
         return Plugin_Continue;
     }
-    if (VelocityTooBig(client))
+    if (ClientSpeedSq(client)>1.0)
     {
         StopEmote(client);
         return Plugin_Continue;
