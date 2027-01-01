@@ -829,7 +829,6 @@ void Event_RoundStart(Event event, const char[] name, bool dontBroadcast)
     g_bSurvivorsLost = false;
     g_bFinale = false;
     g_bRoundEnd = false;
-    g_bMapStarted = true; // Versus halves restart the round without OnMapStart
     OnPluginEnd();
 }
 
@@ -893,20 +892,17 @@ void Event_FinaleStart(Event event, const char[] name, bool dontBroadcast)
 // Probably a good idea to avoid passing entities into the next level.
 void Event_Transition(Event event, const char[] name, bool dontBroadcast)
 {
-    g_bMapStarted = false;
     g_bRoundEnd = true;
     OnPluginEnd();
 }
 public Action L4D1_OnSavingEntities(int info_changelevel, Address Kv)
 {
-    g_bMapStarted = false;
     g_bRoundEnd = true;
     OnPluginEnd();
     return Plugin_Continue;
 }
 public Action L4D2_OnSavingEntities(int info_changelevel)
 {
-    g_bMapStarted = false;
     g_bRoundEnd = true;
     OnPluginEnd();
     return Plugin_Continue;
