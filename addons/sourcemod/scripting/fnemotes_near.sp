@@ -1332,7 +1332,7 @@ stock float CooldownRemaining(int ent)
     float max = g_cvCooldown.FloatValue;
     if (max<=0.0) return 0.0;
     float remain = g_fCooldown[ent] - GetGameTime();
-    if (remain>max) return max;
+    if (remain>max) return 0.0;
     return remain;
 }
 
@@ -1691,12 +1691,12 @@ Action CreateEmote(int ent, int amount, int client = 0)
                     if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_ROUND_END");
                     return Plugin_Handled;
                 }
-                if (bIsPlayerIncapped(client))
+                if (bIsPlayerIncapped(ent))
                 {
                     if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_INCAPPED");
                     return Plugin_Handled;
                 }
-                int buttons = GetClientButtons(client);
+                int buttons = GetClientButtons(ent);
                 if (buttons && (buttons&~ALLOWEDBUTTONS)>0)
                 {
                     if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_BUTTONS");
@@ -1725,7 +1725,7 @@ Action CreateEmote(int ent, int amount, int client = 0)
                         }
                     }
                 }
-                if (g_bL4DD && L4D_IsPlayerStaggering(client))
+                if (g_bL4DD && L4D_IsPlayerStaggering(ent))
                 {
                     if (IsClient && ent==client) CPrintToChat(ent, "%t", "CANNOT_STAGGER");
                     return Plugin_Handled;
